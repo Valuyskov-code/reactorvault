@@ -172,6 +172,33 @@ contract GuardIntegrationTest is Test {
         assertEq(executor.feesBilled(), 0, "no served action");
     }
 
+    /// The income path END to end: fees accrue on the safe, settle at
+    /// a cash event to the executor, and leave for the treasury by
+    /// the owner's withdrawal — user capital untouched.
+    function testFees_AccrueSettleWithdraw() public {
+        _guard(TRIM, TARGET, BAND, 0);
+        assertEq(guardVault.accruedFees(), 500_000, "accrued at the served action");
+
+        vm.startPrank(alice);
+        usdg.approve(address(guardVault), 1e6);
+        guardVault.depositStable(1e6); // any cash event settles
+        vm.stopPrank();
+        assertEq(usdg.balanceOf(address(executor)), 500_000, "settled onto the executor");
+
+        vm.prank(bob);
+        executor.withdrawGuardFees(address(usdg), bob, 500_000);
+        assertEq(usdg.balanceOf(bob), 500_000, "the treasury received its income");
+        assertEq(usdg.balanceOf(address(executor)), 0, "nothing lingers on the executor");
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Executor.InsufficientFees.selector, 1, 0));
+        executor.withdrawGuardFees(address(usdg), bob, 1);
+
+        vm.prank(alice);
+        vm.expectRevert(Executor.NotOwner.selector);
+        executor.withdrawGuardFees(address(usdg), alice, 0);
+    }
+
     function testStale_SkipIsFree() public {
         feed.setRound(int256(PRICE), block.timestamp - 5000);
         _guard(TRIM, TARGET, BAND, 0);

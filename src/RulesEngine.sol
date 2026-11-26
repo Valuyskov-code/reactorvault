@@ -28,6 +28,18 @@ contract RulesEngine is AbstractReactive {
     ///      call ~1M — headroom for market-state variance.
     uint64 public constant CALLBACK_GAS_LIMIT = 1_200_000;
 
+    /// @notice The guard batch chunk: at most this many items ride ONE
+    ///         callback order. One ACTED item is ~300k gas measured on
+    ///         the live 4663 fork (26.11: quote 70k + v4 swap 130-220k
+    ///         + vault share math); the 1.2M order minus the proxy's
+    ///         ~80k surcharge and the loop overhead leaves ~3 acting
+    ///         items deliverable. The brain's state machine (rung, HWM)
+    ///         is write-ahead — an OOG-lost order could not be rolled
+    ///         back — so the batch SPLITS instead of overflowing: one
+    ///         react, N orders of ≤3 items. The burn stays per-event;
+    ///         only the delivery count grows past the chunk.
+    uint256 public constant GUARD_BATCH_MAX_ITEMS = 3;
+
     address public owner;
 
     /// @notice v2 (chain universality, directive 17.11): every rule
@@ -71,11 +83,11 @@ contract RulesEngine is AbstractReactive {
     // ------------------------------------------------------------------
     // Guard vertical (ADR-GUARD-RULES, 25.11; multi-client D-2611-3):
     // the brain keeps the price HISTORY per client (anchor = max(entry,
-    // high-water mark SINCE ARMING) and fires ONE batched guardAction
-    // callback per event; the executor re-verifies NOW. Freshness and
-    // pause are FEED-level (properties of the feed, not the client);
-    // the anchor, rung and cooldown are CLIENT-level (each client
-    // entered at its own price and time).
+    // high-water mark SINCE ARMING)) and reacts ONCE per price event,
+    // fan-out in GAS-CHUNKED guardAction orders; the executor
+    // re-verifies NOW. Freshness and pause are FEED-level (properties
+    // of the feed, not the client); the anchor, rung and cooldown are
+    // CLIENT-level (each client entered at its own price and time).
     // ------------------------------------------------------------------
 
     /// @dev 3-arg AnswerUpdated topic0 (canon: subscribe to the
@@ -151,8 +163,11 @@ contract RulesEngine is AbstractReactive {
     event GuardFactorySet(uint256 indexed chainId, address factory);
     event GuardFired(uint8 kind, address indexed feed, uint256 chainId, uint256 price, uint256 anchor, uint8 rung);
     event GuardStale(address indexed feed, uint256 lastUpdateTs, uint256 age);
+    event Unsubscribed(uint256 chainId, address indexed origin, uint256 topic0);
+    event GuardFeedUnsubscribed(uint256 indexed chainId, address indexed feed);
 
     error BadGuardParams();
+    error FeedNotArmed();
 
     /// @dev P10: immutable against delegatecall.
     address private immutable _original;
@@ -408,6 +423,33 @@ contract RulesEngine is AbstractReactive {
         emit Subscribed(chainId_, origin_, topic0_);
     }
 
+    /// @notice The decommission hatch, generic: stop any subscription
+    ///         by its criteria (the cron patrol tick, the factory
+    ///         channel, a rule). Burn containment beyond the deposit
+    ///         cap: the delivery list is EDITABLE, not just exhaustible
+    ///         — the vendor's unsubscribe removes the matching active
+    ///         subscription.
+    function unsubscribe(uint256 chainId_, address origin_, uint256 topic0_) external onlyOwner noDelegateCall {
+        if (!initialized) revert NotInitialized();
+        SYSTEM.unsubscribe(chainId_, origin_, topic0_, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        emit Unsubscribed(chainId_, origin_, topic0_);
+    }
+
+    /// @notice The decommission hatch for a feed: stops the
+    ///         AnswerUpdated burn AND deactivates the record. A NEW
+    ///         client re-arming the feed re-subscribes it (the
+    ///         operator's choice — the FULL kill also unsets the
+    ///         spectrum entry at the door; a half-killed feed would
+    ///         otherwise arm clients that are never served).
+    function unsubscribeFeed(uint256 chainId_, address feed_) external onlyOwner noDelegateCall {
+        if (!initialized) revert NotInitialized();
+        bytes32 fkey = guardKey(chainId_, feed_);
+        if (!guardFeeds[fkey].active) revert FeedNotArmed();
+        guardFeeds[fkey].active = false;
+        SYSTEM.unsubscribe(chainId_, feed_, ANSWER_UPDATED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        emit GuardFeedUnsubscribed(chainId_, feed_);
+    }
+
     /// @notice The default destination chain (ADR-EXPANSION §1).
     function setDestChain(uint256 destChainId_) external onlyOwner noDelegateCall {
         destChainId = destChainId_;
@@ -444,9 +486,10 @@ contract RulesEngine is AbstractReactive {
     ///      loss; one-shot rules would need a queue and are out of MVP
     ///      scope. The cooldown, however, only starts counting on a REAL
     ///      fire: an unwired destination chain never burns it.
-    ///      Guard vertical: a feed event runs the per-client ladder (one
-    ///      batched callback per event, whatever the client count); a
-    ///      factory event arms a client (reactive onboarding); every
+    ///      Guard vertical: a feed event runs the per-client ladder
+    ///      (one react, gas-chunked orders per event — the burn is
+    ///      per-event, deliveries grow past GUARD_BATCH_MAX_ITEMS);
+    ///      a factory event arms a client (reactive onboarding); every
     ///      other event runs the staleness patrol, then the generic path.
     function react(LogRecord calldata log_) external override onlySystem {
         _checkGasEdge();
@@ -500,8 +543,9 @@ contract RulesEngine is AbstractReactive {
     /// @dev AnswerUpdated(int256 current, uint256 roundId, uint256
     ///      updatedAt) — the 3-arg canon. Sanity first (answer > 0),
     ///      then the FEED bookkeeping (freshness, resume), then every
-    ///      client's OWN ladder — all fired clients ride ONE batched
-    ///      callback (burn independent of the client count).
+    ///      client's OWN ladder — all fired clients ride the chunked
+    ///      orders of ONE react (burn per event; deliveries grow past
+    ///      GUARD_BATCH_MAX_ITEMS only).
     function _feedEvaluate(GuardFeed storage f, LogRecord calldata log_) private {
         (int256 current,, uint256 updatedAt) = abi.decode(log_.data, (int256, uint256, uint256));
         if (current <= 0) {
@@ -678,12 +722,17 @@ contract RulesEngine is AbstractReactive {
         return value * bps / 10_000;
     }
 
-    /// @dev One batched callback per event. The wire format is FLAT:
-    ///      the sender placeholder is the FIRST 32-byte slot of the
-    ///      encoded args — exactly where the network's first-payload-
-    ///      slot substitution writes the callback sender (W2.2 canon;
-    ///      a wrapper tuple would prepend an offset word and corrupt
-    ///      the substitution — caught by the red first-slot test).
+    /// @dev The batched orders, GAS-CHUNKED: at most GUARD_BATCH_MAX_ITEMS
+    ///      items per callback order (one acted item ≈ 300k gas on the
+    ///      live 4663 fork vs the 1.2M order — a bigger single order
+    ///      would OOG at delivery and be LOST while the brain's
+    ///      write-ahead state machine has already advanced). The wire
+    ///      format is FLAT: the sender placeholder is the FIRST
+    ///      32-byte slot of the encoded args — exactly where the
+    ///      network's first-payload-slot substitution writes the
+    ///      callback sender (W2.2 canon; a wrapper tuple would prepend
+    ///      an offset word and corrupt the substitution — caught by
+    ///      the red first-slot test).
     function _fireBatch(
         address feed_,
         address asset_,
@@ -695,18 +744,29 @@ contract RulesEngine is AbstractReactive {
         if (executor == address(0)) {
             return; // not wired — silent (the state machine already advanced)
         }
-        bytes memory payload = abi.encodeWithSignature(
-            "guardAction(address,address,address,uint256,(address,uint8,uint256,uint256,uint256)[])",
-            address(0), // the sender placeholder, substituted at delivery
-            feed_,
-            asset_,
-            originBlockNumber_,
-            items_
-        );
-        SYSTEM.requestCallbackV_1_0(
-            ISystemContract.CallbackConfiguration_V_1_0({
-                chainId: destChainId_, recipient: executor, gasLimit: CALLBACK_GAS_LIMIT, payload: payload
-            })
-        );
+        uint256 total = items_.length;
+        for (uint256 i = 0; i < total; i += GUARD_BATCH_MAX_ITEMS) {
+            uint256 n = total - i;
+            if (n > GUARD_BATCH_MAX_ITEMS) {
+                n = GUARD_BATCH_MAX_ITEMS;
+            }
+            GuardItem[] memory chunk = new GuardItem[](n);
+            for (uint256 j = 0; j < n; j++) {
+                chunk[j] = items_[i + j];
+            }
+            bytes memory payload = abi.encodeWithSignature(
+                "guardAction(address,address,address,uint256,(address,uint8,uint256,uint256,uint256)[])",
+                address(0), // the sender placeholder, substituted at delivery
+                feed_,
+                asset_,
+                originBlockNumber_,
+                chunk
+            );
+            SYSTEM.requestCallbackV_1_0(
+                ISystemContract.CallbackConfiguration_V_1_0({
+                    chainId: destChainId_, recipient: executor, gasLimit: CALLBACK_GAS_LIMIT, payload: payload
+                })
+            );
+        }
     }
 }

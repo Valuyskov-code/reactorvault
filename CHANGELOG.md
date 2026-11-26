@@ -3,6 +3,43 @@
 All notable changes to ReactorVault. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the contract family has no releases yet — versions name stand generations.
 
+## [Unreleased] — the product hardening (26.11, mainnet prep)
+
+The senior review of the deploy plan, with the directive "a working
+product, no stubs": three findings fixed in code (ADR-GUARD-RULES §9).
+
+### Added
+- **Gas-chunked batch fan-out** (`GUARD_BATCH_MAX_ITEMS = 3`): one
+  ACTED item measured ~300k gas on the live 4663 fork (quote 70k +
+  v4 swap 130–220k) vs the 1.2M callback order — and the brain's
+  state machine is write-ahead, so an OOG-lost order could not be
+  rolled back. `_fireBatch` now splits: ONE react per event, N orders
+  of ≤3 items. The burn stays per-event; only deliveries grow past
+  the chunk. Tests: five clients → two orders (3+2), none lost.
+- **The income path end to end**: `Executor.withdrawGuardFees` —
+  settled guard fees (stable) leave for the treasury, owner-only
+  with an event and an over-balance refusal. The executor's token
+  balance is system income only (user capital transits the safes).
+- **The decommission hatches**: `RulesEngine.unsubscribe` (any
+  subscription by its criteria — the cron patrol, the factory
+  channel, a rule) and `RulesEngine.unsubscribeFeed` (stops the
+  AnswerUpdated burn AND deactivates the record, so a re-arming
+  client re-subscribes; the full kill also unsets the spectrum entry
+  at the door). Vendor `SYSTEM.unsubscribe` semantics, owner-only,
+  events. The subscription list is EDITABLE, not just exhaustible.
+- **Manifest live cross-check** for Reactive mainnet (1597) and
+  Robinhood Chain (4663): `MAIN_RPC`/`RH_RPC` fork the manifest's
+  contracts, verify code and role getters — the "never trust an
+  address without asking the chain" canon extended to the main
+  generation before any address lands there.
+
+### Changed
+- The staleness patrol is ALIVE on mainnet: initialize subscribes
+  the 1597 cron emitter `0x…fffFfF` (measured live: ~0.78 s blocks,
+  Cron1000 ≈ every 13 min) with the rule set inactive — ticks run
+  the patrol, never order callbacks. Replaces the quiet-topic
+  workaround of the earlier draft (ADR-GUARD-RULES §9).
+
 ## [Unreleased] — the door is the registry (26.11)
 
 The pre-deploy audit of the main wiring found the seam the permissive

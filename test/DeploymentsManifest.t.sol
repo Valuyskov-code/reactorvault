@@ -17,6 +17,8 @@ contract DeploymentsManifestTest is Test {
 
     uint256 constant CHAIN_LASNA = 5318007;
     uint256 constant CHAIN_SEPOLIA = 11155111;
+    uint256 constant CHAIN_REACTIVE_MAIN = 1597;
+    uint256 constant CHAIN_RH = 4663;
 
     function setUp() public {
         json = vm.readFile("deployments.json");
@@ -118,14 +120,25 @@ contract DeploymentsManifestTest is Test {
     function test_Live_CodeAndRoleGetters() public {
         string memory lasna = vm.envOr("LASNA_RPC", string(""));
         string memory sepolia = vm.envOr("SEPOLIA_RPC", string(""));
-        if (bytes(lasna).length == 0 && bytes(sepolia).length == 0) vm.skip(true);
+        string memory main = vm.envOr("MAIN_RPC", string("")); // Reactive mainnet 1597
+        string memory rh = vm.envOr("RH_RPC", string("")); // Robinhood Chain 4663
+        if (bytes(lasna).length == 0 && bytes(sepolia).length == 0 && bytes(main).length == 0 && bytes(rh).length == 0)
+        {
+            vm.skip(true);
+        }
 
         uint256 lasnaFork;
         uint256 sepoliaFork;
+        uint256 mainFork;
+        uint256 rhFork;
         bool lasnaOn = bytes(lasna).length > 0;
         bool sepoliaOn = bytes(sepolia).length > 0;
+        bool mainOn = bytes(main).length > 0;
+        bool rhOn = bytes(rh).length > 0;
         if (lasnaOn) lasnaFork = vm.createFork(lasna);
         if (sepoliaOn) sepoliaFork = vm.createFork(sepolia);
+        if (mainOn) mainFork = vm.createFork(main);
+        if (rhOn) rhFork = vm.createFork(rh);
 
         uint256 n = vm.parseJsonArrayLength(json, ".contracts");
         for (uint256 i = 0; i < n; i++) {
@@ -136,8 +149,14 @@ contract DeploymentsManifestTest is Test {
             } else if (chainId == CHAIN_SEPOLIA) {
                 if (!sepoliaOn) continue;
                 vm.selectFork(sepoliaFork);
+            } else if (chainId == CHAIN_REACTIVE_MAIN) {
+                if (!mainOn) continue;
+                vm.selectFork(mainFork);
+            } else if (chainId == CHAIN_RH) {
+                if (!rhOn) continue;
+                vm.selectFork(rhFork);
             } else {
-                continue; // planned chain: no live check yet
+                continue; // unknown chain: no live check configured
             }
 
             address a = _contractAddress(i);

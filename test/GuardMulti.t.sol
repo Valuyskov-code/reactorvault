@@ -227,7 +227,7 @@ contract GuardMultiTest is Test {
 
         _reactFeed(80e8, blockN); // -20% from the anchor: hard rung
 
-        assertEq(sys.callbackCount(), before + 1, "one event -> one callback, whatever the client count");
+        assertEq(sys.callbackCount(), before + 1, "one event -> one order (two clients fit the chunk)");
         GuardItem[] memory items = new GuardItem[](2);
         items[0] = _item(vaultA, 2, 10_000, 0, 80e8);
         items[1] = _item(vaultB, 2, 10_000, 0, 80e8);
@@ -337,5 +337,68 @@ contract GuardMultiTest is Test {
         GuardItem[] memory items = new GuardItem[](1);
         items[0] = _item(vaultA, 3, TARGET, BAND, 0);
         assertTrue(_hasRequest(_expectedPayload(feed, asset, blockN + 1, items)), "only A's cooldown has passed");
+    }
+
+    /// Gas-chunked orders: five clients fire on one event, past the
+    /// chunk size (GUARD_BATCH_MAX_ITEMS — one acted item is ~300k
+    /// gas on the live 4663 fork: quote 70k + v4 swap 130-220k, and
+    /// the callback order is 1.2M). The brain sends TWO orders (3+2),
+    /// every client served, none lost to an OOG delivery the brain's
+    /// write-ahead state machine could not roll back.
+    function test_FiveClients_ChunkedOrders() public {
+        address[] memory vs = new address[](5);
+        for (uint256 i = 0; i < 5; i++) {
+            vs[i] = makeAddr(string.concat("vault", vm.toString(i)));
+            engine.setGuardRule(_policy(vs[i], ENTRY, GUARD_COOLDOWN));
+        }
+        uint256 before = sys.callbackCount();
+
+        _reactFeed(80e8, blockN); // -20%: the hard rung for all five
+
+        assertEq(sys.callbackCount(), before + 2, "five clients -> two chunked orders (3+2)");
+
+        GuardItem[] memory c1 = new GuardItem[](3);
+        c1[0] = _item(vs[0], 2, 10_000, 0, 80e8);
+        c1[1] = _item(vs[1], 2, 10_000, 0, 80e8);
+        c1[2] = _item(vs[2], 2, 10_000, 0, 80e8);
+        assertTrue(_hasRequest(_expectedPayload(feed, asset, blockN, c1)), "the first chunk carries three");
+
+        GuardItem[] memory c2 = new GuardItem[](2);
+        c2[0] = _item(vs[3], 2, 10_000, 0, 80e8);
+        c2[1] = _item(vs[4], 2, 10_000, 0, 80e8);
+        assertTrue(_hasRequest(_expectedPayload(feed, asset, blockN, c2)), "the second chunk carries the rest");
+    }
+
+    /// The decommission hatch: unsubscribeFeed stops the burn AND
+    /// deactivates the record, so the next armed client re-subscribes
+    /// it (the full kill also unsets the spectrum entry at the door).
+    function test_UnsubscribeFeed_StopsAndReArms() public {
+        engine.setGuardRule(_policy(vaultA, ENTRY, GUARD_COOLDOWN)); // arms + subscribes the feed
+        uint256 subs = sys.subscriptionCount();
+
+        engine.unsubscribeFeed(GUARD_CHAIN, feed);
+
+        assertFalse(engine.guardActiveOf(GUARD_CHAIN, feed), "the feed record is deactivated");
+        assertEq(sys.subscriptionCount(), subs - 1, "the subscription is gone (burn stopped)");
+
+        // a NEW client re-arms the feed: it re-subscribes
+        engine.setGuardRule(_policy(vaultB, ENTRY, GUARD_COOLDOWN));
+        assertTrue(engine.guardActiveOf(GUARD_CHAIN, feed), "re-armed");
+        assertEq(sys.subscriptionCount(), subs, "the feed re-subscribed");
+    }
+
+    /// The generic hatch: any rule subscription (the cron patrol tick,
+    /// the factory channel) can be decommissioned by its criteria.
+    function test_Unsubscribe_RuleChannel() public {
+        uint256 subs = sys.subscriptionCount();
+        engine.unsubscribe(SOURCE_CHAIN, origin, RATE_CHANGE_TOPIC);
+        assertEq(sys.subscriptionCount(), subs - 1, "the initialize channel is unsubscribed");
+    }
+
+    /// The hatches are owner-only.
+    function test_Unsubscribe_NotOwnerRefused() public {
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(RulesEngine.NotOwner.selector);
+        engine.unsubscribe(SOURCE_CHAIN, origin, RATE_CHANGE_TOPIC);
     }
 }

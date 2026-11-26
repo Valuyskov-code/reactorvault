@@ -29,6 +29,13 @@ interface IExecutorVault {
     function poolAdapters(uint256 i) external view returns (address);
 }
 
+/// @dev Minimal read side of the fee tokens (the guard vertical's
+///      stable); transfers go through the checked low-level house
+///      pattern.
+interface IERC20Balance {
+    function balanceOf(address) external view returns (uint256);
+}
+
 contract Executor is AbstractCallback {
     /// @notice Partners are replaceable by the owner; the sender guards
     ///         (brain/cashier) are immutable on purpose.
@@ -99,6 +106,7 @@ contract Executor is AbstractCallback {
     mapping(address => bool) public guardPaused; // asset → pause flag
 
     event GuardFactorySet(address indexed factory);
+    event GuardFeesWithdrawn(address indexed token, address indexed to, uint256 amount);
     event GuardPolicySet(uint64 maxStalenessSec);
     event GuardActed(uint8 indexed kind, address indexed asset, uint256 price, uint256 amountIn, uint256 amountOut);
     event GuardSkipped(uint8 indexed kind, address indexed feed, address indexed asset, uint8 reason);
@@ -106,6 +114,7 @@ contract Executor is AbstractCallback {
     event GuardResumed(address indexed asset, address indexed feed);
 
     error BadGuardKind();
+    error InsufficientFees(uint256 asked, uint256 available);
 
     event Rebalanced(address indexed sender, uint256 originBlockNumber, uint256 amount);
     event VaultAdded(address indexed vault);
@@ -231,6 +240,21 @@ contract Executor is AbstractCallback {
     function setGuardStaleness(uint64 maxStalenessSec_) external onlyOwner noDelegateCall {
         guardMaxStalenessSec = maxStalenessSec_;
         emit GuardPolicySet(maxStalenessSec_);
+    }
+
+    /// @notice Withdraw settled guard fees: the stable-denominated
+    ///         system income of the guard vertical (the pay-on-delivery
+    ///         path: accrue on the safe → settle at its cash events →
+    ///         here to the treasury). User capital transits the safes —
+    ///         the executor's token balance is fees only (P5: this
+    ///         touches system income, never a client's funds).
+    function withdrawGuardFees(address token_, address to_, uint256 amount_) external onlyOwner noDelegateCall {
+        if (token_ == address(0) || to_ == address(0)) revert ZeroAddress();
+        uint256 bal = IERC20Balance(token_).balanceOf(address(this));
+        if (amount_ > bal) revert InsufficientFees(amount_, bal);
+        (bool ok,) = token_.call(abi.encodeWithSignature("transfer(address,uint256)", to_, amount_));
+        if (!ok) revert TransferFailed(); // the AbstractPayer error, reused
+        emit GuardFeesWithdrawn(token_, to_, amount_);
     }
 
     /// @notice The guard entry point (multi-client, D-2611-3): ONE
