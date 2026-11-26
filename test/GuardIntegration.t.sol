@@ -6,23 +6,28 @@ import {Executor, IExecutorVault} from "../src/Executor.sol";
 import {AssetVault} from "../src/AssetVault.sol";
 import {GasVault} from "../src/GasVault.sol";
 import {GuardVault} from "../src/GuardVault.sol";
+import {GuardSafeFactory} from "../src/GuardSafeFactory.sol";
 import {GuardItem} from "../src/IGuardVault.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {MockFeed} from "./mocks/MockFeed.sol";
 import {MockSwapAdapter} from "./mocks/MockSwapAdapter.sol";
 import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
 
-/// @dev The full vertical slice: executor (guardAction: verify NOW)
-///      → GuardVault (HOW MUCH: real share math) → swap adapter —
-///      the same wiring the 4663 deploy will use, on mocks of the
-///      chain pieces only (tokens/feed/AMM). The brain's WHEN is
-///      covered by GuardBrainTest; this pins the money path.
+/// @dev The full vertical slice: the client walks through the DOOR
+///      (factory) → executor (guardAction: verify NOW) → GuardVault
+///      (HOW MUCH: real share math) → swap adapter — the same wiring
+///      the 4663 deploy will use, on mocks of the chain pieces only
+///      (tokens/feed/AMM). The door IS the registry: the admission
+///      the executor checks at action time comes from the factory,
+///      not a push registration. The brain's WHEN is covered by
+///      GuardBrainTest; this pins the money path.
 contract GuardIntegrationTest is Test {
     MockERC20 stock; // 18 dec
     MockERC20 usdg; // 6 dec
     MockFeed feed; // 8 dec
     MockSwapAdapter adapter;
     GuardVault guardVault;
+    GuardSafeFactory factory;
     AssetVault vault; // the pool-family safe (constructor's first)
     GasVault fund;
     Executor executor;
@@ -34,6 +39,9 @@ contract GuardIntegrationTest is Test {
     address feedAddr; // the Chainlink emitter id in messages
 
     uint256 constant PRICE = 100e8;
+    uint64 constant WARN = 500;
+    uint64 constant MID = 1000;
+    uint64 constant HARD = 2000;
     uint64 constant TARGET = 5000;
     uint64 constant BAND = 1000;
 
@@ -43,6 +51,7 @@ contract GuardIntegrationTest is Test {
     uint8 constant RESUME = 5;
 
     event GuardActed(uint8 indexed kind, address indexed asset, uint256 price, uint256 amountIn, uint256 amountOut);
+    event GuardSkipped(uint8 indexed kind, address indexed feed, address indexed asset, uint8 reason);
 
     function setUp() public {
         stock = new MockERC20("TSLA", 18);
@@ -58,14 +67,14 @@ contract GuardIntegrationTest is Test {
         vault.setGasVault(fund);
         vault.authorizeExecutor(address(executor));
         fund.authorizeExecutor(address(executor));
-        vm.stopPrank();
 
-        vm.prank(alice);
-        guardVault =
-            new GuardVault(address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0));
-
-        vm.startPrank(bob);
-        executor.addGuardVault(address(stock), address(guardVault));
+        // the door (a real factory; its v4 adapter constructor is
+        // call-free — the money path below swaps in the mock AMM)
+        factory = new GuardSafeFactory(address(executor), address(usdg), makeAddr("pm"), makeAddr("quoter"));
+        factory.setSpectrumAsset(address(stock), feedAddr, 3000, 60, true);
+        factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, 1 hours, 900);
+        // the door IS the registry: the executor asks it at action time
+        executor.setGuardFactory(address(factory));
         executor.setGuardStaleness(900);
         // stable-denominated per-action fee for the guard vertical
         executor.setFeeTariff(500_000, 0.02 ether);
@@ -78,6 +87,13 @@ contract GuardIntegrationTest is Test {
         vm.warp(10_000); // timestamp sanity: local chains start at 1
         feed.setRound(int256(PRICE), block.timestamp); // fresh AFTER the warp
 
+        // alice walks through the door like a real client
+        vm.prank(alice);
+        guardVault = GuardVault(factory.createGuardSafe(address(stock), 1));
+        // unit-test AMM: the client rewires the door's v4 adapter to the mock
+        vm.prank(alice);
+        guardVault.setSwapAdapter(address(adapter));
+
         vm.startPrank(alice);
         stock.approve(address(guardVault), 10e18);
         usdg.approve(address(guardVault), 300e6);
@@ -88,8 +104,12 @@ contract GuardIntegrationTest is Test {
     }
 
     function _guard(uint8 kind, uint256 param, uint256 param2, uint256 bound) internal {
+        _guardOn(address(guardVault), kind, param, param2, bound);
+    }
+
+    function _guardOn(address vault, uint8 kind, uint256 param, uint256 param2, uint256 bound) internal {
         GuardItem[] memory items = new GuardItem[](1);
-        items[0] = GuardItem({vault: address(guardVault), kind: kind, param: param, param2: param2, bound: bound});
+        items[0] = GuardItem({vault: vault, kind: kind, param: param, param2: param2, bound: bound});
         vm.prank(proxy);
         // the wire is flat: sender first (the network substitution slot)
         executor.guardAction(rulesEngine, feedAddr, address(stock), 77, items);
@@ -113,6 +133,43 @@ contract GuardIntegrationTest is Test {
         guardVault.depositStable(1e6); // any cash event settles
         vm.stopPrank();
         assertEq(usdg.balanceOf(address(executor)), 500_000, "settled at the next cash event");
+    }
+
+    /// The door is the ONLY admission: a perfectly functional vault
+    /// the door never made is refused loudly — no swap, no fee, the
+    /// rest of the batch unaffected (the brain's vault list is not
+    /// a license to act).
+    function testStrangerVault_DoorRefuses() public {
+        vm.prank(alice);
+        GuardVault stranger =
+            new GuardVault(address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0));
+        vm.startPrank(alice);
+        stock.approve(address(stranger), 10e18);
+        usdg.approve(address(stranger), 300e6);
+        stranger.depositAsset(10e18);
+        stranger.depositStable(300e6);
+        vm.stopPrank();
+
+        vm.expectEmit(true, true, false, true);
+        emit GuardSkipped(TRIM, feedAddr, address(stock), 4); // GUARD_SKIP_VAULT
+        _guardOn(address(stranger), TRIM, TARGET, BAND, 0);
+
+        assertEq(stranger.assetBalance(), 10e18, "not the door's: untouched");
+        assertEq(executor.feesBilled(), 0, "a refused item is not billed");
+    }
+
+    /// The unwired door (zero) is the guard kill-switch: every vault
+    /// item skips; the batch itself never reverts.
+    function testDoorUnwired_EverythingSkips() public {
+        vm.prank(bob);
+        executor.setGuardFactory(address(0));
+
+        vm.expectEmit(true, true, false, true);
+        emit GuardSkipped(TRIM, feedAddr, address(stock), 4); // GUARD_SKIP_VAULT
+        _guard(TRIM, TARGET, BAND, 0);
+
+        assertEq(guardVault.assetBalance(), 10e18, "unwired door: no action");
+        assertEq(executor.feesBilled(), 0, "no served action");
     }
 
     function testStale_SkipIsFree() public {

@@ -6,26 +6,25 @@ import {console2} from "forge-std/console2.sol";
 import {GuardSafeFactory} from "../src/GuardSafeFactory.sol";
 import {GuardVault} from "../src/GuardVault.sol";
 import {RulesEngine} from "../src/RulesEngine.sol";
+import {Executor, IExecutorVault} from "../src/Executor.sol";
+import {AssetVault} from "../src/AssetVault.sol";
+import {GasVault, IGasVault} from "../src/GasVault.sol";
 import {GuardItem} from "../src/IGuardVault.sol";
 import {OmniMockSystem} from "./mocks/OmniMockSystem.sol";
 import {MockFeed} from "./mocks/MockFeed.sol";
 import {IReactive} from "reactive-lib-omni/interfaces/IReactive.sol";
+import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
 
-/// @dev Records the executor-side registration calls.
-contract MockGuardExecutor {
-    mapping(address => bool) public known;
-
-    function addGuardVault(address, address vault_) external {
-        known[vault_] = true;
-    }
-}
-
-/// @dev The client's door, red-first (D-2611-3). The factory composes
+/// @dev The client's door (D-2611-3, red-first). The factory composes
 ///      the deployed family: the vault is OWNED BY THE CLIENT, the
 ///      per-asset exchange adapter is created once and reused, the
-///      executor admission is registered, and the onboarding event is
-///      the exact shape the reactive brain arms itself on. The
+///      door records the safe in its registry (the executor asks at
+///      action time — the seam push-registration died with NotOwner
+///      against the real executor, 26.11), and the onboarding event
+///      is the exact shape the reactive brain arms itself on. The
 ///      full-loop test drives factory -> brain -> batch end to end.
+///      The executor here is the REAL one — the permissive mock that
+///      masked the seam is gone for good.
 contract GuardSafeFactoryTest is Test {
     address internal constant OMNI_SYSTEM = 0x8888888888888888888888888888888888888888;
     uint256 constant SOURCE_CHAIN = 11155111;
@@ -42,7 +41,7 @@ contract GuardSafeFactoryTest is Test {
 
     OmniMockSystem sys;
     RulesEngine engine;
-    MockGuardExecutor exec;
+    Executor exec;
     MockFeed feed;
     GuardSafeFactory factory;
 
@@ -83,11 +82,20 @@ contract GuardSafeFactoryTest is Test {
         engine.setExecutor(GUARD_CHAIN, brainExecutor);
         engine.setRule(SOURCE_CHAIN, RATE_CHANGE_TOPIC, false, 1 hours, SOURCE_CHAIN);
 
-        exec = new MockGuardExecutor();
+        // the REAL executor (the permissive mock masked the seam once)
+        AssetVault chassisVault = new AssetVault();
+        GasVault fund = new GasVault();
+        exec = new Executor(
+            brainExecutor,
+            IPayable(payable(makeAddr("proxy"))),
+            IExecutorVault(address(chassisVault)),
+            IGasVault(address(fund))
+        );
         feed = new MockFeed();
         factory = new GuardSafeFactory(address(exec), usdg, pm, quoter);
         factory.setSpectrumAsset(tsla, address(feed), 3000, 60, true);
         factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE);
+        exec.setGuardFactory(address(factory));
 
         vm.warp(4 hours);
         feed.setRound(int256(PRICE), block.timestamp);
@@ -103,12 +111,29 @@ contract GuardSafeFactoryTest is Test {
 
     // ------------------------------------------------------------- creation
 
+    /// The seam, red first (26.11, pre-deploy): against the REAL
+    /// executor the factory's push-registration died with NotOwner,
+    /// killing the client's whole onboarding transaction — the
+    /// permissive mock had masked it. The door-is-the-registry fix:
+    /// onboarding touches no other contract's state, the factory
+    /// records the safe, and the executor's door pointer pulls.
+    function test_CreateGuardSafe_RealExecutor_Seam() public {
+        assertEq(exec.guardFactory(), address(factory), "the executor's door pointer is wired");
+
+        vm.prank(client);
+        address vault = factory.createGuardSafe(tsla, 1);
+
+        assertTrue(factory.vaultKnown(vault), "the door recorded its safe");
+        assertFalse(factory.vaultKnown(makeAddr("junk")), "a vault the door never made is unknown");
+        assertTrue(GuardVault(vault).owner() == client, "the CLIENT owns the safe");
+    }
+
     function test_CreateGuardSafe_DeploysClientOwnedVault() public {
         vm.prank(client);
         address vault = factory.createGuardSafe(tsla, 1);
 
         assertEq(GuardVault(vault).owner(), client, "the CLIENT owns the safe");
-        assertTrue(exec.known(vault), "registered with the executor");
+        assertTrue(factory.vaultKnown(vault), "the door recorded the safe");
         assertEq(GuardVault(vault).assetToken(), tsla);
         assertEq(GuardVault(vault).stableToken(), usdg);
         assertNotEq(factory.adapterOf(tsla), address(0), "the exchange adapter exists");
@@ -127,7 +152,7 @@ contract GuardSafeFactoryTest is Test {
         assertNotEq(v1, v2, "every client gets their OWN safe");
         assertEq(factory.adapterOf(tsla), adapter1, "the per-asset adapter is reused");
         assertEq(GuardVault(v2).owner(), clientB);
-        assertTrue(exec.known(v2));
+        assertTrue(factory.vaultKnown(v2));
     }
 
     function test_EventCarriesLiveEntryAndPreset() public {
@@ -166,7 +191,7 @@ contract GuardSafeFactoryTest is Test {
 
         // the kill-switch touches ONLY the new-client surface
         assertEq(GuardVault(vault).owner(), client, "existing safes untouched");
-        assertTrue(exec.known(vault));
+        assertTrue(factory.vaultKnown(vault));
     }
 
     function test_DeadFeed_Refused() public {

@@ -5,10 +5,6 @@ import {GuardVault} from "./GuardVault.sol";
 import {UniswapV4RhSwapAdapter, IPoolManagerRh} from "./adapters/UniswapV4RhSwapAdapter.sol";
 import {IAggregatorV3} from "./IAggregatorV3.sol";
 
-interface IGuardExecutor {
-    function addGuardVault(address asset_, address vault_) external;
-}
-
 /// @title GuardSafeFactory — the client's door into the guard vertical
 ///        (D-2611-3: per-client vaults + reactive self-service onboarding)
 /// @notice The client (a human from the landing or an agent by a raw
@@ -17,9 +13,15 @@ interface IGuardExecutor {
 ///         reads the live feed price as the client's entry reference,
 ///         deploys the per-asset exchange adapter (once per asset,
 ///         reused after), deploys a GuardVault OWNED BY THE CLIENT,
-///         registers it in the executor, and emits GuardSafeCreated.
+///         records it in its own registry, and emits GuardSafeCreated.
 ///         The reactive brain subscribes to that event and arms the
 ///         client's rule by itself — no operator in the loop.
+/// @dev The door IS the registry (ADR-GUARD-RULES §8): every safe the
+///      door deploys lands in `vaultKnown`, and the executor ASKS the
+///      factory at action time (pull over push — the registration the
+///      26.11 seam intended, without the executor keeping a copy or a
+///      second admission role). The client's onboarding transaction
+///      touches no other contract's state.
 /// @dev The SPECTRUM (which assets are offerable, with which feed and
 ///      pool key) and the three risk presets are owner-set from the
 ///      measured output of script/rh-asset-selection.sh (the "index
@@ -73,6 +75,13 @@ contract GuardSafeFactory {
     /// @dev The per-asset exchange adapter (the pool is per-asset, the
     ///      adapter pins its key; created on first onboarding, reused).
     mapping(address => address) public adapterOf;
+
+    /// @notice The door's registry: every safe this factory deployed.
+    ///         The executor asks THIS at action time (the single
+    ///         source of truth for guard-safe provenance; append-only
+    ///         like the spectrum — delisting is the pause/kill-switch
+    ///         surface, not list surgery).
+    mapping(address => bool) public vaultKnown;
 
     /// @notice The onboarding event — the exact shape the brain's
     ///         GUARD_SAFE_CREATED subscription decodes. The seven
@@ -214,7 +223,7 @@ contract GuardSafeFactory {
         }
 
         vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, msg.sender));
-        IGuardExecutor(executor).addGuardVault(asset_, vault);
+        vaultKnown[vault] = true;
 
         uint256 packedLadder = _packLadder(r);
         uint256 packedOps = _packOps(r);

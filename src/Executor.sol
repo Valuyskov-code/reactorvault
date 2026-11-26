@@ -4,7 +4,7 @@ pragma solidity ^0.8.29;
 import {IAssetVault} from "./AssetVault.sol";
 import {IGasVault} from "./GasVault.sol";
 import {IPoolAdapter} from "./IPoolAdapter.sol";
-import {IGuardVault, GuardItem} from "./IGuardVault.sol";
+import {IGuardVault, IGuardFactory, GuardItem} from "./IGuardVault.sol";
 import {IAggregatorV3} from "./IAggregatorV3.sol";
 import {AbstractCallback} from "reactive-lib-omni/base/AbstractCallback.sol";
 import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
@@ -86,14 +86,19 @@ contract Executor is AbstractCallback {
     ///         its own per-rule bound; this is the second echelon).
     uint64 public guardMaxStalenessSec = 900;
 
-    /// @dev Multi-client (D-2611-3): the batch carries the vaults; this
-    ///      set is the executor-side admission (the factory registers
-    ///      every created safe) — defense in depth on top of the brain's
-    ///      own client list.
-    mapping(address => bool) public guardVaultKnown; // vault → admitted
+    /// @dev Multi-client (D-2611-3): the batch carries the vaults;
+    ///      admission is PULLED from the door at action time (ADR-GUARD-
+    ///      RULES §8: the factory is the registry — "the factory
+    ///      registers every created safe", without the executor keeping
+    ///      a copy or a second admission role). Defense in depth on top
+    ///      of the brain's own client list: a brain that invents a
+    ///      vault the door never made is refused here. Zero (or a
+    ///      failing factory) = every vault item skips — the batch
+    ///      itself never reverts.
+    address public guardFactory;
     mapping(address => bool) public guardPaused; // asset → pause flag
 
-    event GuardVaultAdded(address indexed asset, address indexed vault);
+    event GuardFactorySet(address indexed factory);
     event GuardPolicySet(uint64 maxStalenessSec);
     event GuardActed(uint8 indexed kind, address indexed asset, uint256 price, uint256 amountIn, uint256 amountOut);
     event GuardSkipped(uint8 indexed kind, address indexed feed, address indexed asset, uint8 reason);
@@ -199,13 +204,28 @@ contract Executor is AbstractCallback {
         emit FeeTariffSet(feePerActionWei_, tankTargetWei_);
     }
 
-    /// @notice Guard registry: the two-sided safe of an asset. The
-    ///         pool safes above stay untouched — the guard vertical
-    ///         is a separate family member list.
-    function addGuardVault(address asset_, address vault_) external onlyOwner noDelegateCall {
-        if (asset_ == address(0) || vault_ == address(0)) revert ZeroAddress();
-        guardVaultKnown[vault_] = true;
-        emit GuardVaultAdded(asset_, vault_);
+    /// @notice Wire the door (the guard safe factory): its registry is
+    ///         the admission, asked at action time. Zero unwires the
+    ///         guard surface entirely (the kill-switch: every vault
+    ///         item skips loudly; pause/resume items still land).
+    function setGuardFactory(address factory_) external onlyOwner noDelegateCall {
+        guardFactory = factory_;
+        emit GuardFactorySet(factory_);
+    }
+
+    /// @dev The admission pull, isolated: a factory that is unset,
+    ///      absent or reverting yields "not admitted" — one door's bad
+    ///      day never reverts the batch (the chargeFee isolation
+    ///      pattern).
+    function _admitted(address vault_) private view returns (bool) {
+        if (guardFactory == address(0)) {
+            return false;
+        }
+        try IGuardFactory(guardFactory).vaultKnown(vault_) returns (bool known) {
+            return known;
+        } catch {
+            return false;
+        }
     }
 
     function setGuardStaleness(uint64 maxStalenessSec_) external onlyOwner noDelegateCall {
@@ -270,7 +290,7 @@ contract Executor is AbstractCallback {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_RECOVERED);
                 continue;
             }
-            if (!guardVaultKnown[it.vault]) {
+            if (!_admitted(it.vault)) {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT);
                 continue;
             }

@@ -3,6 +3,44 @@
 All notable changes to ReactorVault. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the contract family has no releases yet — versions name stand generations.
 
+## [Unreleased] — the door is the registry (26.11)
+
+The pre-deploy audit of the main wiring found the seam the permissive
+test mock had masked: the factory registered client safes by calling
+the executor's `addGuardVault`, which is owner-only with no ownership
+transfer — the first real client's onboarding transaction would have
+reverted whole. The fix is architectural, not a patch (ADR-GUARD-RULES
+§8, approved before implementation): the door IS the registry.
+
+### Changed
+- **The factory keeps the registry it was always meant to keep**:
+  every deployed safe lands in its public `vaultKnown` (append-only,
+  like the spectrum). The client's onboarding transaction touches no
+  other contract's state — an executor hiccup can no longer kill
+  onboarding.
+- **The executor pulls admission at action time** instead of keeping
+  a copied set: one `guardFactory` pointer (owner setter, event;
+  zero unwires the guard surface entirely — the kill-switch), one
+  try/catch view call per batch item (the chargeFee isolation
+  pattern: a failing door skips the item, never reverts the batch).
+  Defense in depth survives verbatim: a brain that invents a vault
+  the door never made is still refused. Canon: ConsenSys "pull over
+  push"; Uniswap v3 factory.getPool + CallbackValidation.
+
+### Removed
+- `Executor.addGuardVault`, the `guardVaultKnown` copy and the
+  `GuardVaultAdded` event — the push registration and its second
+  source of truth (the intent comment of 6a06087, "the factory
+  registers every created safe", is now implemented literally).
+- `MockGuardExecutor` — the factory tests run against the REAL
+  executor; the seam that the mock masked is red-tested first and
+  green after the fix.
+
+### Added
+- Seam and admission tests: onboarding against the real executor,
+  a stranger vault (fully functional, not door-made) refused loudly
+  with no fee, the unwired door skipping everything without reverting.
+
 ## [Unreleased] — the Robinhood Chain exchange leg (26.11)
 
 The guard's HOW gets a live exchange: real TSLA→USDG swaps through the

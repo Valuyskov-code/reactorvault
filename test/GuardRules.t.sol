@@ -13,6 +13,18 @@ import {MockFeed} from "./mocks/MockFeed.sol";
 import {IReactive} from "reactive-lib-omni/interfaces/IReactive.sol";
 import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
 
+/// @dev The door boundary stub: the pull target for executor-side unit
+///      tests (the REAL factory is exercised in GuardSafeFactory and
+///      GuardIntegration tests — the seam the mock once masked runs
+///      against real contracts there).
+contract DoorStub {
+    mapping(address => bool) public vaultKnown;
+
+    function admit(address vault) external {
+        vaultKnown[vault] = true;
+    }
+}
+
 /// @dev Guard rules, red-first (ADR-GUARD-RULES). The brain keeps the
 ///      price HISTORY (anchor = max(entry, high-water mark)), derives
 ///      the ladder rung and fires typed guardAction callbacks; the
@@ -369,6 +381,7 @@ contract GuardExecutorTest is Test {
     AssetVault vault;
     GasVault fund;
     Executor executor;
+    DoorStub door;
     MockGuardVault guardVault;
     MockFeed feed;
 
@@ -395,7 +408,10 @@ contract GuardExecutorTest is Test {
         fund.authorizeExecutor(address(executor));
         guardVault = new MockGuardVault(asset, usdg);
         feed = new MockFeed();
-        executor.addGuardVault(asset, address(guardVault));
+        // the door stub admits the test's vault (the pull target)
+        door = new DoorStub();
+        door.admit(address(guardVault));
+        executor.setGuardFactory(address(door));
         executor.setGuardStaleness(900);
         vm.stopPrank();
         vm.deal(alice, 10 ether);

@@ -20,6 +20,13 @@ struct GuardItem {
     uint256 bound; // the trigger price for the EXIT re-verification
 }
 
+/// @notice The door's side of the pull (ADR-GUARD-RULES §8): the
+///         factory is the single source of truth for which safes it
+///         deployed; the executor asks at action time.
+interface IGuardFactory {
+    function vaultKnown(address vault) external view returns (bool);
+}
+
 /// @title IGuardVault — the two-sided safe of the guard vertical
 ///        (ADR-GUARD-RULES §2)
 /// @notice A guard safe holds exactly two assets on the destination
