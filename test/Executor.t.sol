@@ -328,6 +328,35 @@ contract ExecutorDebtTest is Test {
         executor.setMinSpread(0.005e18);
     }
 
+    /// The ETH tank is operator gas money, not a prison: the owner can
+    /// always exit it (ethereum.org withdrawal pattern / Yearn sweep
+    /// convention — no value stays locked in a contract forever).
+    /// setUp here deploys unpranked, so the test contract IS the owner.
+    function test_SweepEthTank_OwnerExitsTankValue() public {
+        vm.deal(address(executor), 1 ether);
+        uint256 before = alice.balance;
+
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit Executor.EthTankSwept(alice, 0.4 ether);
+        executor.sweepEthTank(alice, 0.4 ether);
+
+        assertEq(alice.balance, before + 0.4 ether);
+        assertEq(address(executor).balance, 0.6 ether);
+    }
+
+    function test_RevertWhen_SweepEthTankNotOwner() public {
+        vm.deal(address(executor), 1 ether);
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(Executor.NotOwner.selector);
+        executor.sweepEthTank(alice, 1 ether);
+    }
+
+    function test_RevertWhen_SweepEthTankAboveBalance() public {
+        vm.deal(address(executor), 0.1 ether);
+        vm.expectRevert(abi.encodeWithSelector(Executor.InsufficientEth.selector, 0.2 ether, 0.1 ether));
+        executor.sweepEthTank(alice, 0.2 ether);
+    }
+
     /// P10: the money path rejects a delegatecall into a foreign context
     ///      (the guard runs before the sender checks, so no proxy setup needed).
     function test_RevertWhen_RebalanceDelegateCall() public {

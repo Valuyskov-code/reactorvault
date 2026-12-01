@@ -115,6 +115,7 @@ contract Executor is AbstractCallback {
 
     error BadGuardKind();
     error InsufficientFees(uint256 asked, uint256 available);
+    error InsufficientEth(uint256 asked, uint256 available);
 
     event Rebalanced(address indexed sender, uint256 originBlockNumber, uint256 amount);
     event VaultAdded(address indexed vault);
@@ -123,6 +124,7 @@ contract Executor is AbstractCallback {
     event VaultsRewired(address indexed assetVault, address indexed gasVault);
     event VaultUnpaid(address indexed vault);
     event MarginSwept(uint256 weiAmount);
+    event EthTankSwept(address indexed to, uint256 weiAmount);
     event FeeTariffSet(uint256 feePerActionWei, uint256 tankTargetWei);
 
     error NotOwner();
@@ -255,6 +257,20 @@ contract Executor is AbstractCallback {
         (bool ok,) = token_.call(abi.encodeWithSignature("transfer(address,uint256)", to_, amount_));
         if (!ok) revert TransferFailed(); // the AbstractPayer error, reused
         emit GuardFeesWithdrawn(token_, to_, amount_);
+    }
+
+    /// @notice Owner exit for the ETH tank (the ethereum.org withdrawal
+    ///         pattern / the Yearn sweep convention: no value stays
+    ///         locked in a contract forever). The tank is operator gas
+    ///         money — sweeping it parks the guard vertical
+    ///         (ExecutorLowEth cries, deliveries stop), never traps it.
+    function sweepEthTank(address to_, uint256 amount_) external onlyOwner noDelegateCall {
+        if (to_ == address(0)) revert ZeroAddress();
+        uint256 bal = address(this).balance;
+        if (amount_ > bal) revert InsufficientEth(amount_, bal);
+        (bool ok,) = to_.call{value: amount_}("");
+        if (!ok) revert TransferFailed();
+        emit EthTankSwept(to_, amount_);
     }
 
     /// @notice The guard entry point (multi-client, D-2611-3): ONE
