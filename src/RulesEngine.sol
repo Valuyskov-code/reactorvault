@@ -95,17 +95,16 @@ contract RulesEngine is AbstractReactive {
     uint256 public constant ANSWER_UPDATED_TOPIC = 0x0559884fd3a460db3073b7fc96cc77986f16e378210ded43186175bf646fc5f;
 
     /// @dev GuardSafeCreated(client indexed, vault indexed, asset
-    ///      indexed, feed, level, entryRef, warnBps, midBps, hardBps,
-    ///      targetBps, bandBps, cooldown, maxStaleSec) — the factory's
-    ///      onboarding event on the destination chain. The brain reacts
-    ///      to it and arms the client rule by itself: a client (human
-    ///      or agent) creates a safe on-chain and the guard turns on —
-    ///      no operator in the loop.
-    uint256 public constant GUARD_SAFE_CREATED_TOPIC = uint256(
-        keccak256(
-            "GuardSafeCreated(address,address,address,address,uint8,uint256,uint64,uint64,uint64,uint64,uint64,uint64,uint64)"
-        )
-    );
+    ///      indexed, feed, level, entryRef, packedLadder, packedOps) —
+    ///      the factory's onboarding event on the destination chain;
+    ///      the seven preset words travel PACKED in two words
+    ///      (GuardSafeFactory._packLadder/_packOps; decoded below).
+    ///      The signature must match the factory's declaration EXACTLY
+    ///      (test_Seam_OnboardingTopicIsTheFactorysRealEvent guards it:
+    ///      the 01.12 live incident — a stale unpacked signature here
+    ///      subscribed a topic the factory never emitted).
+    uint256 public constant GUARD_SAFE_CREATED_TOPIC =
+        uint256(keccak256("GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)"));
 
     uint8 public constant GUARD_TRIM = 1;
     uint8 public constant GUARD_EXIT = 2;

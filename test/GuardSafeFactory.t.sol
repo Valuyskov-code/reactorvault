@@ -212,6 +212,24 @@ contract GuardSafeFactoryTest is Test {
     /// factory emits the event), the reactive brain arms the client rule
     /// from the event BY ITSELF, and the next price event produces the
     /// batched callback that names the client's vault.
+    /// The onboarding topic is derived from the factory's DECLARED event
+    /// signature — never read back from the brain (the 01.12 live
+    /// incident: the brain subscribed a stale unpacked signature, the
+    /// full loop forged the topic from the brain's own constant, and the
+    /// seam never met the real event).
+    uint256 constant REAL_GUARD_SAFE_CREATED =
+        uint256(keccak256("GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)"));
+
+    /// @dev The seam must hold exactly: what the brain subscribes is what
+    ///      the factory emits. Any drift = clients silently never armed.
+    function test_Seam_OnboardingTopicIsTheFactorysRealEvent() public {
+        assertEq(
+            engine.GUARD_SAFE_CREATED_TOPIC(),
+            REAL_GUARD_SAFE_CREATED,
+            "brain must subscribe the factory's real GuardSafeCreated"
+        );
+    }
+
     function test_FullLoop_FactoryEventArmsBrain() public {
         engine.setGuardFactory(GUARD_CHAIN, address(factory));
 
@@ -219,9 +237,8 @@ contract GuardSafeFactoryTest is Test {
         address vault = factory.createGuardSafe(tsla, 1);
 
         // simulate the delivery of the onboarding event to the brain
-        // (the topic read must happen BEFORE the prank: a staticcall
-        // consumes it)
-        uint256 createdTopic = engine.GUARD_SAFE_CREATED_TOPIC();
+        // (the topic is the REAL one the factory emitted above)
+        uint256 createdTopic = REAL_GUARD_SAFE_CREATED;
         vm.prank(OMNI_SYSTEM);
         engine.react(
             IReactive.LogRecord({

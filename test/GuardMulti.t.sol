@@ -38,13 +38,10 @@ contract GuardMultiTest is Test {
     );
     uint256 constant ANSWER_UPDATED = 0x0559884fd3a460db3073b7fc96cc77986f16e378210ded43186175bf646fc5f;
     /// GuardSafeCreated(client indexed, vault indexed, asset indexed,
-    /// feed, level, entryRef, warnBps, midBps, hardBps, targetBps,
-    /// bandBps, cooldown, maxStaleSec)
-    uint256 constant GUARD_SAFE_CREATED = uint256(
-        keccak256(
-            "GuardSafeCreated(address,address,address,address,uint8,uint256,uint64,uint64,uint64,uint64,uint64,uint64,uint64)"
-        )
-    );
+    /// feed, level, entryRef, packedLadder, packedOps) — the factory's
+    /// real declaration (the seven preset words packed in two words)
+    uint256 constant GUARD_SAFE_CREATED =
+        uint256(keccak256("GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)"));
 
     // guard fixtures (numbers are test fixtures; live calibration at deploy)
     uint256 constant ENTRY = 100e8;
