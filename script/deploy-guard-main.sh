@@ -128,11 +128,21 @@ fi
 PK=${DEPLOYER_PRIVATE_KEY:?set DEPLOYER_PRIVATE_KEY}
 A=$(cast wallet address "$PK")
 
-sendR() { if [ "$RUN_LIVE" = 1 ]; then cast send "$@" --rpc-url "$RPC_RH" --private-key "$PK" --json 2>/dev/null \
-            | python3 -c "import json,sys; r=json.load(sys.stdin); print('  tx', r['transactionHash'][:18]+'…', 'status', r['status'])"; \
+sendR() { if [ "$RUN_LIVE" = 1 ]; then
+            local out="" i
+            for i in 1 2 3; do
+              out=$(cast send "$@" --rpc-url "$RPC_RH" --private-key "$PK" --json 2>/dev/null) && break
+              echo "  ⚠ 4663 send failed (attempt $i); retrying in $((i*8))s" >&2; sleep $((i*8))
+            done
+            printf '%s' "$out" | python3 -c "import json,sys; r=json.load(sys.stdin); print('  tx', r['transactionHash'][:18]+'…', 'status', r['status'])"
           else echo "  [dry] cast send $* (4663)" >&2; fi; }
-sendM() { if [ "$RUN_LIVE" = 1 ]; then cast send "$@" --rpc-url "$RPC_MAIN" --private-key "$PK" --json 2>/dev/null \
-            | python3 -c "import json,sys; r=json.load(sys.stdin); print('  tx', r['transactionHash'][:18]+'…', 'status', r['status'])"; \
+sendM() { if [ "$RUN_LIVE" = 1 ]; then
+            local out="" i
+            for i in 1 2 3; do
+              out=$(cast send "$@" --rpc-url "$RPC_MAIN" --private-key "$PK" --json 2>/dev/null) && break
+              echo "  ⚠ 1597 send failed (attempt $i); retrying in $((i*8))s" >&2; sleep $((i*8))
+            done
+            printf '%s' "$out" | python3 -c "import json,sys; r=json.load(sys.stdin); print('  tx', r['transactionHash'][:18]+'…', 'status', r['status'])"
           else echo "  [dry] cast send $* (1597)" >&2; fi; }
 depR()  { local spec="src/$1.sol:$1"
   if [ "$RUN_LIVE" = 1 ]; then forge create "$spec" --broadcast --rpc-url "$RPC_RH" --private-key "$PK" \
@@ -152,7 +162,9 @@ echo "  A = $A"
 echo "  A@4663 = $(balR $A) ETH (deploys ~0.001 + tank $TANK_SEED + demo capital)"
 echo "  A@1597 = $(balM $A) REACT (deploy + subscriptions + the bank deposit)"
 if [ "$RUN_LIVE" = 1 ]; then
-  [ "$(python3 -c "print(1 if $(balR $A) > 0.05 else 0)")" = "1" ] || { echo "NOT ENOUGH ETH on 4663"; exit 1; }
+  # 0.0042 ETH = the redeploy-family need (deploys ~0.0006 + tank 0.0035
+  # + client re-entry ~0.0001 + tail), measured from the 01.12 run
+  [ "$(python3 -c "print(1 if $(balR $A) > 0.0042 else 0)")" = "1" ] || { echo "NOT ENOUGH ETH on 4663"; exit 1; }
   REACT_BANK=${MAIN_REACT_BANK:?set MAIN_REACT_BANK (the premortem number: cadence × per-react × margin)}
   [ "$(python3 -c "print(1 if $(balM $A) > $(cast from-wei $REACT_BANK) * 1.5 else 0)")" = "1" ] \
     || { echo "NOT ENOUGH REACT on 1597 (bank + deploy + subscriptions)"; exit 1; }
@@ -186,28 +198,28 @@ echo "  ✅ the door (factory) = $FACTORY"
 echo "  -- the door IS the registry: one wire line, no registration calls"
 sendR "$EXEC" 'setGuardFactory(address)' "$FACTORY"
 sendR "$EXEC" 'setGuardStaleness(uint64)' "$STALENESS"
-sendR "$EXEC" 'setFeeTariff(uint256,uint256)' "$FEE_PER_ACTION $TANK_TARGET"
+sendR "$EXEC" 'setFeeTariff(uint256,uint256)' $FEE_PER_ACTION $TANK_TARGET
 
 echo "  -- the spectrum: 9 measured assets (setSpectrumAsset)"
 while IFS= read -r line; do
   [ -z "$(echo "$line" | tr -d '[:space:]')" ] && continue
   tok=$(echo "$line" | awk '{print $1}'); fd=$(echo "$line" | awk '{print $2}')
   fee=$(echo "$line" | awk '{print $3}'); ts=$(echo "$line" | awk '{print $4}')
-  sendR "$FACTORY" 'setSpectrumAsset(address,address,uint24,int24,bool)' "$tok $fd $fee $ts true"
+  sendR "$FACTORY" 'setSpectrumAsset(address,address,uint24,int24,bool)' $tok $fd $fee $ts true
 done <<< "$SPECTRUM"
 echo "  -- the risk presets (setRiskLevel ×3)"
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' "$PRESET_1"
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' "$PRESET_2"
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' "$PRESET_3"
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_1
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_2
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_3
 
 echo "== [3] Reactive 1597: the brain at nonce N (mustBe), then the living wires"
 BRAIN_DEPLOYED=$(depM "RulesEngine.sol:RulesEngine"); [ -n "$BRAIN_DEPLOYED" ] || { [ "$RUN_LIVE" = 1 ] && { echo "❌ brain deploy failed"; exit 1; }; }
 mustBe "$BRAIN_DEPLOYED" "$BRAIN" "brain"
 echo "  -- init: the cron patrol subscription (rule set INACTIVE right after: ticks patrol, no callbacks)"
-sendM "$BRAIN" 'initialize(address,uint256,uint256,address,uint256,uint64)' "$CRON_EMITTER 1597 $CRON_TOPIC $EXEC 4663 $COOLDOWN"
-sendM "$BRAIN" 'setRule(uint256,uint256,bool,uint64,uint256)' "1597 $CRON_TOPIC false $COOLDOWN 4663"
+sendM "$BRAIN" 'initialize(address,uint256,uint256,address,uint256,uint64)' $CRON_EMITTER 1597 $CRON_TOPIC $EXEC 4663 $COOLDOWN
+sendM "$BRAIN" 'setRule(uint256,uint256,bool,uint64,uint256)' 1597 $CRON_TOPIC false $COOLDOWN 4663
 echo "  -- the factory channel: reactive self-onboarding on 4663"
-sendM "$BRAIN" 'setGuardFactory(uint256,address)' "4663 $FACTORY"
+sendM "$BRAIN" 'setGuardFactory(uint256,address)' 4663 $FACTORY
 # note: initialize already wired executors[4663] = EXEC — no redundant setExecutor send
 
 echo "== [4] funding: the executor tank (ETH) and the brain's REACT bank (depositTo)"
