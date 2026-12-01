@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "reactorvault",
   "description": "Non-custodial on-chain risk guardian. The owner sets boundaries (drawdown floor, concentration cap, stale-feed pause); a reactive contract watches price feeds around the clock and an executor enforces the rules on-chain. Contracts and events are the whole interface - no UI dependency, machine-native by construction.",
-  "updated": "2026-11-25",
+  "updated": "2026-11-28",
   "howToUse": {
     "contracts": "Every deployed family member with chain, address, generation and role. Verify with eth_getCode before use - never trust an address without asking the chain.",
     "events": "Push channel: subscribe to topic0 on the contract's chain and you learn about alarms and actions before any human dashboard renders them. All state is public on-chain, no auth, no API keys.",
@@ -130,8 +130,8 @@
       "chainId": 11155111,
       "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
       "generation": "w2.2",
-      "status": "live",
-      "description": "Fixed 1:1 rate source for the demo market."
+      "status": "conserved",
+      "description": "Fixed 1:1 rate source for the demo market. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it."
     },
     {
       "name": "AavePoolAdapter",
@@ -150,6 +150,96 @@
       "generation": "w2.2",
       "status": "live",
       "description": "Morpho market plugin (IPoolAdapter); capital transits through the safe."
+    },
+    {
+      "name": "RulesEngine",
+      "role": "brain (the guard guardian)",
+      "chainId": 1597,
+      "address": "0x2492f46638F4B38F130Ab84f5a7B4c96506aCd5a",
+      "generation": "main",
+      "status": "conserved",
+      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+      "semantics": "initialized()"
+    },
+    {
+      "name": "Executor",
+      "role": "executor (guard vertical)",
+      "chainId": 4663,
+      "address": "0xd76C87E0EAA3373AaAb57E54adBb6DDD6ACa42BD",
+      "generation": "main",
+      "status": "conserved",
+      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+      "semantics": "guardFactory()"
+    },
+    {
+      "name": "AssetVault",
+      "role": "chassis pool safe",
+      "chainId": 4663,
+      "address": "0x5d097e8c865344fbEC6df3D545A90a4E43d4345A",
+      "generation": "main",
+      "status": "conserved",
+      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+      "semantics": "poolAdapterCount()"
+    },
+    {
+      "name": "GasVault",
+      "role": "chassis fund",
+      "chainId": 4663,
+      "address": "0x8D5e5EdCEf7b016c74131CcD0F58D2dd3C708D19",
+      "generation": "main",
+      "status": "conserved",
+      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+      "semantics": "treasury()"
+    },
+    {
+      "name": "RulesEngine",
+      "role": "brain (the guard guardian)",
+      "chainId": 1597,
+      "address": "0xF82b2E1D6e7B693755C5c123E8de537884821C61",
+      "generation": "main",
+      "status": "live",
+      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel.",
+      "semantics": "initialized()"
+    },
+    {
+      "name": "Executor",
+      "role": "executor (guard vertical)",
+      "chainId": 4663,
+      "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
+      "generation": "main",
+      "status": "live",
+      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path.",
+      "semantics": "guardFactory()"
+    },
+    {
+      "name": "GuardSafeFactory",
+      "role": "the client's door",
+      "chainId": 4663,
+      "address": "0xc643bA9D0Cdee65d2eB1BED09B63230974777661",
+      "generation": "main",
+      "status": "live",
+      "description": "Spectrum admission (9 measured assets), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "semantics": "onboardingPaused()"
+    },
+    {
+      "name": "AssetVault",
+      "role": "chassis pool safe",
+      "chainId": 4663,
+      "address": "0x4f3367267f3f7b922448dBE8Ce726C82b083c882",
+      "generation": "main",
+      "status": "live",
+      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family).",
+      "semantics": "poolAdapterCount()"
+    },
+    {
+      "name": "GasVault",
+      "role": "chassis fund",
+      "chainId": 4663,
+      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+      "generation": "main",
+      "status": "live",
+      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees).",
+      "semantics": "treasury()"
     }
   ],
   "events": [

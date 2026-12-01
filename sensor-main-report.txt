@@ -1,0 +1,2 @@
+2026-12-01T13:24:02Z main-sensor GREEN
+brain reserves (REACT) = 19.905197299999998 (ok)\nbrain debt = 0.0 (ok)\ndog reserves (REACT) = 0.3 (ok)\ndog debt = 0.0 (ok)\ndepot balance (REACT) = 12.0 (ok)\nexecutor tank (ETH) = 0.0035 (ok)\nexecutor proxy debt (ETH) = 0.0 (ok)\nclient1 vault TSLA = 0.008980976065815077 (ok)\nclient2 vault TSLA = 0.014971544041862052 (ok)\n
