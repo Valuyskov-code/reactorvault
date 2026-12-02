@@ -56,7 +56,7 @@
 #            18/30/40-75, band ±10%,       the spectrum: low ≤2.5%/d,
 #            cooldown 1 h, maxStale 900    med ≤4, high >4)
 #   duty tariff $0.15/mo (150000)         — ADR-DUTY: actual burn x1.10
-#                                         (MCP-gated 04.12 before #5)
+#                                         (MCP-gated before the #5 deploy)
 #   gapMonths 4.8/6.3/11.3 (x10: 48/63/113) — ADR-DUTY, registry 01.12
 #   pocket = tariff x G + $0.5             — the factory computes at the door
 #   spectrum 9 assets                    — rh-spectrum-261126.json
@@ -120,7 +120,7 @@ SPECTRUM="
 
 # ---- the three risk presets (level warn mid hard target band cooldown maxStale) ----
 # levels: 1 low (vol ≤2.5%/day), 2 medium (≤4%), 3 high (>4%) — the spectrum's bands
-DUTY_TARIFF=${MAIN_DUTY_TARIFF:-150000}     # $0.15/month (ADR-DUTY: actual burn x1.10, MCP-gated 04.12)
+DUTY_TARIFF=${MAIN_DUTY_TARIFF:-150000}     # $0.15/month (ADR-DUTY: actual burn x1.10, MCP-gated before the #5 deploy)
 GAP_1=48                                       # 4.8 dry months x10 (ADR-DUTY, registry 01.12)
 GAP_2=63                                       # 6.3
 GAP_3=113                                      # 11.3
