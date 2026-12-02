@@ -58,6 +58,7 @@ contract GuardVault is IGuardVault {
     );
     event FeeAccrued(uint256 weiAmount);
     event FeesCollected(address indexed to, uint256 weiAmount);
+    event GuardRotated(address indexed to, uint256 amount);
     event FeeCapSet(uint256 cap);
     event SlippageSet(uint64 bps);
     event FeedSet(address feed);
@@ -70,6 +71,8 @@ contract GuardVault is IGuardVault {
     error BadParams();
     error TransferFailed();
     error DelegateCallNotAllowed();
+    error BadRotationTarget();
+    error RotationOwnerMismatch();
     error FeeAboveCap(uint256 asked, uint256 cap);
 
     modifier onlyOwner() {
@@ -255,6 +258,25 @@ contract GuardVault is IGuardVault {
         amountIn = desired - _assetValue(price); // affordable by construction (target < 100%)
         if (amountIn == 0) return (0, 0);
         amountOut = _swap(3, stable, asset, amountIn);
+    }
+
+    /// @notice The rotation carry (ADR-TREND-CORE §5): the WHOLE stable
+    ///         side leaves to the client's other safe, after this
+    ///         safe's accrued fees settle (a cash event, bounded out of
+    ///         the stable side — a failing settlement defers, the
+    ///         carry never blocks). The asset side stays: rotation is
+    ///         defined for stable-waiting capital, and leftover asset
+    ///         keeps its guard record on the old feed. Same-owner is
+    ///         enforced HERE (both safes belong to one client);
+    ///         admission (vaultKnown) is the executor's check.
+    function rotateStableTo(address newVault_) external onlyExecutor noDelegateCall returns (uint256 amountMoved) {
+        if (newVault_ == address(0) || newVault_ == address(this)) revert BadRotationTarget();
+        if (GuardVault(newVault_).owner() != owner) revert RotationOwnerMismatch();
+        _collectFees();
+        amountMoved = stableBalance();
+        if (amountMoved == 0) return 0;
+        emit GuardRotated(newVault_, amountMoved);
+        if (!_push(stable, newVault_, amountMoved)) revert TransferFailed();
     }
 
     // ------------------------------------------------------------- fees

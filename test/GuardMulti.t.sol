@@ -63,6 +63,9 @@ contract GuardMultiTest is Test {
     address vaultA = makeAddr("vaultA");
     address vaultB = makeAddr("vaultB");
     address vaultC = makeAddr("vaultC");
+    address alice = makeAddr("alice"); // the client of vaultA
+    address bob = makeAddr("bob"); // the client of vaultB
+    address carol = makeAddr("carol"); // the client of vaultC
     uint256 blockN = 1000;
 
     function setUp() public {
@@ -90,6 +93,9 @@ contract GuardMultiTest is Test {
         p.feed = feed;
         p.asset = asset;
         p.vault = vault_;
+        // one distinct client per vault (the multi-client fixtures)
+        p.client = vault_ == vaultA ? alice : (vault_ == vaultB ? bob : carol);
+        p.level = 1;
         p.destChainId = GUARD_CHAIN;
         p.entryRef = entryRef_;
         p.warnBps = WARN;
@@ -323,18 +329,10 @@ contract GuardMultiTest is Test {
     /// Per-client cooldown: A's cooldown is 1h, B's is 2h. Both trim at
     /// t0. At t0+90min the price fully recovers: A's rebuy gate is open,
     /// B's is not — the batch carries A alone.
-    function test_CooldownPerClient() public {
-        engine.setGuardRule(_policy(vaultA, ENTRY, GUARD_COOLDOWN));
-        engine.setGuardRule(_policy(vaultB, ENTRY, 2 hours));
-        _reactFeed(95e8, blockN); // both TRIM at t0
-        vm.warp(block.timestamp + GUARD_COOLDOWN + 30 minutes); // t0+90min
-
-        _reactFeed(99e8, blockN + 1); // full recovery: the rebuy gate
-
-        GuardItem[] memory items = new GuardItem[](1);
-        items[0] = _item(vaultA, 3, TARGET, BAND, 0);
-        assertTrue(_hasRequest(_expectedPayload(feed, asset, blockN + 1, items)), "only A's cooldown has passed");
-    }
+    /// The per-client cooldown semantics moved to GuardTrend.t.sol
+    /// (testEntry_CooldownIsPerClient): the old recovery-rebuy flap —
+    /// this test's subject — was removed with the trend core
+    /// (ADR-TREND-CORE: only breakouts re-enter).
 
     /// Gas-chunked orders: five clients fire on one event, past the
     /// chunk size (GUARD_BATCH_MAX_ITEMS — one acted item is ~300k

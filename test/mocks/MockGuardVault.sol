@@ -79,6 +79,24 @@ contract MockGuardVault {
         return (rebuyResultIn, rebuyResultOut);
     }
 
+    /// @dev Rotation recording (ADR-TREND-CORE §5): the executor's
+    ///      ROTATE item lands here; configurable failure simulates the
+    ///      same-owner revert of the real vault.
+    address public lastRotateTo;
+    bool public rotateReverts;
+    uint256 public rotateReturns;
+
+    function setRotateBehavior(bool reverts_, uint256 returns_) external {
+        rotateReverts = reverts_;
+        rotateReturns = returns_;
+    }
+
+    function rotateStableTo(address newVault_) external returns (uint256 amountMoved) {
+        if (rotateReverts) revert("rotate failed");
+        lastRotateTo = newVault_;
+        return rotateReturns;
+    }
+
     function chargeFee(uint256 weiAmount_) external {
         lastFeeCharged = weiAmount_;
         billedTotal += weiAmount_;

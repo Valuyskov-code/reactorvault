@@ -64,6 +64,7 @@ contract GuardBrainTest is Test {
     address feed = makeAddr("tslaFeed");
     address asset = makeAddr("tsla");
     address vault = makeAddr("guardVault");
+    address client = makeAddr("client");
     uint256 blockN = 1000;
 
     // brain events (mirror)
@@ -92,6 +93,8 @@ contract GuardBrainTest is Test {
         p.feed = feed_;
         p.asset = asset_;
         p.vault = vault;
+        p.client = client;
+        p.level = 1;
         p.destChainId = GUARD_CHAIN;
         p.entryRef = ENTRY;
         p.warnBps = WARN;
@@ -277,23 +280,18 @@ contract GuardBrainTest is Test {
         );
     }
 
-    function testRecovery_RebuyGatedByCooldown() public {
+    function testRecovery_AloneDoesNotRebuy() public {
         _setGuardRule();
         _reactFeed(79e8, block.timestamp, blockN, feed); // hard exit at T
-        uint256 firedAt = block.timestamp;
 
-        vm.warp(firedAt + 600); // inside cooldown
-        _reactFeed(96e8, block.timestamp, blockN + 1, feed); // -4%: full recovery
-        assertFalse(
-            _hasRequest(_expectedPayload(feed, 3, TARGET, BAND, 0, blockN + 1)), "rebuy suppressed inside cooldown"
-        );
-
-        vm.warp(firedAt + GUARD_COOLDOWN + 60);
+        // full recovery above the warn line — inside AND past the
+        // cooldown: the trend core (ADR-TREND-CORE) re-enters on
+        // breakouts only, never on recovery alone
+        vm.warp(block.timestamp + 600);
+        _reactFeed(96e8, block.timestamp, blockN + 1, feed);
+        vm.warp(block.timestamp + GUARD_COOLDOWN + 60);
         _reactFeed(96e8, block.timestamp, blockN + 2, feed);
-        assertTrue(
-            _hasRequest(_expectedPayload(feed, 3, TARGET, BAND, 0, blockN + 2)),
-            "rebuy fires after cooldown on recovery"
-        );
+        assertFalse(_hasRequest(_expectedPayload(feed, 3, TARGET, BAND, 0, blockN + 2)), "recovery is not an entry");
     }
 
     // -------------------------------------------------------------

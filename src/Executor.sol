@@ -79,6 +79,7 @@ contract Executor is AbstractCallback {
     uint8 public constant GUARD_REBUY = 3;
     uint8 public constant GUARD_PAUSE = 4;
     uint8 public constant GUARD_RESUME = 5;
+    uint8 public constant GUARD_ROTATE = 6;
 
     /// @dev Skip reasons: 1 stale/sane answer, 2 paused, 3 recovered,
     ///      4 unknown vault, 5 the vault call failed (isolated: one
@@ -88,6 +89,10 @@ contract Executor is AbstractCallback {
     uint8 public constant GUARD_SKIP_RECOVERED = 3;
     uint8 public constant GUARD_SKIP_VAULT = 4;
     uint8 public constant GUARD_SKIP_VAULT_FAILED = 5;
+    /// @dev ADR-TREND-CORE §8: an ENTRY (REBUY with a bound) whose
+    ///      breakout faded before delivery — the live price fell back
+    ///      below the trigger level.
+    uint8 public constant GUARD_SKIP_FADED = 6;
 
     /// @notice Feed freshness bound at execution time (the brain has
     ///         its own per-rule bound; this is the second echelon).
@@ -316,7 +321,9 @@ contract Executor is AbstractCallback {
                 emit GuardResumed(asset_, feed_);
                 continue;
             }
-            if (it.kind != GUARD_TRIM && it.kind != GUARD_EXIT && it.kind != GUARD_REBUY) revert BadGuardKind();
+            if (it.kind != GUARD_TRIM && it.kind != GUARD_EXIT && it.kind != GUARD_REBUY && it.kind != GUARD_ROTATE) {
+                revert BadGuardKind();
+            }
 
             if (guardPaused[asset_]) {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_PAUSED);
@@ -330,8 +337,20 @@ contract Executor is AbstractCallback {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_RECOVERED);
                 continue;
             }
+            // ADR-TREND-CORE §8: the entry direction — the breakout must
+            // still hold at delivery; a faded breakout is a quiet skip.
+            if (it.kind == GUARD_REBUY && it.bound != 0 && price < it.bound) {
+                emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_FADED);
+                continue;
+            }
             if (!_admitted(it.vault)) {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT);
+                continue;
+            }
+            if (it.kind == GUARD_ROTATE) {
+                // the stable carry (ADR-TREND-CORE §5): same-owner is the
+                // vault's check, admission of the TARGET is ours
+                _rotateItem(it, feed_, asset_, price);
                 continue;
             }
 
@@ -362,6 +381,35 @@ contract Executor is AbstractCallback {
         }
         _sweepMargin();
         _checkEth();
+    }
+
+    /// @dev The rotation carry (ADR-TREND-CORE §5): the FROM safe is
+    ///      `it.vault`, the TO safe is `it.param`; same-owner is the
+    ///      vault's own check, admission of the TARGET is ours. The
+    ///      move is not billed — the following REBUY bills on its
+    ///      swap; an empty carry is a quiet no-op. Isolated frame: the
+    ///      guardAction loop stays thin (stack).
+    function _rotateItem(GuardItem calldata it, address feed_, address asset_, uint256 price) private {
+        address to = address(uint160(it.param));
+        if (to == address(0) || to == it.vault) {
+            emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT);
+            return;
+        }
+        if (!_admitted(to)) {
+            emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT);
+            return;
+        }
+        (bool ok, bytes memory ret) = it.vault.call(abi.encodeWithSelector(IGuardVault.rotateStableTo.selector, to));
+        if (!ok) {
+            emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT_FAILED);
+            return;
+        }
+        uint256 moved = abi.decode(ret, (uint256));
+        if (moved == 0) {
+            return; // nothing to carry: not a served action
+        }
+        // P9: the causal-feed event, before any external call.
+        emit GuardActed(GUARD_ROTATE, asset_, price, moved, 0);
     }
 
     /// @dev The feed re-verification, isolated: the 5-value

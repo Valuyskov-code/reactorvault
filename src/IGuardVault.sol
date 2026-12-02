@@ -14,10 +14,10 @@ pragma solidity ^0.8.29;
 ///      (caught by the first-slot red test, 26.11).
 struct GuardItem {
     address vault; // the client's guard safe on the destination chain
-    uint8 kind; // 1 trim, 2 exit, 3 rebuy, 4 pause, 5 resume
-    uint256 param; // kind-specific (targetBps / fractionBps)
+    uint8 kind; // 1 trim, 2 exit, 3 rebuy, 4 pause, 5 resume, 6 rotate
+    uint256 param; // kind-specific (targetBps / fractionBps / the TO vault for rotate)
     uint256 param2; // bandBps for trim/rebuy
-    uint256 bound; // the trigger price for the EXIT re-verification
+    uint256 bound; // the trigger price for the EXIT/REBUY re-verification
 }
 
 /// @notice The door's side of the pull (ADR-GUARD-RULES §8): the
@@ -58,6 +58,14 @@ interface IGuardVault {
     ///         share is below target-band. No-op inside/above band.
     ///         Returns (amountIn, amountOut) — zeros when no swap.
     function guardRebuy(uint256 targetBps, uint256 bandBps) external returns (uint256 amountIn, uint256 amountOut);
+
+    /// @notice The rotation carry (ADR-TREND-CORE §5): move the WHOLE
+    ///         stable side to the client's other admitted safe after
+    ///         settling this safe's accrued fees. Executor-only;
+    ///         same-owner enforced here, admission (vaultKnown) at the
+    ///         executor. The asset side is never carried. Returns the
+    ///         amount moved.
+    function rotateStableTo(address newVault) external returns (uint256 amountMoved);
 
     /// @notice Pay-on-delivery (ADR-GAS): the executor bills a served
     ///         safe. Same selector family as the pool safes.
