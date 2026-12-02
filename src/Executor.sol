@@ -80,6 +80,23 @@ contract Executor is AbstractCallback {
     uint8 public constant GUARD_PAUSE = 4;
     uint8 public constant GUARD_RESUME = 5;
     uint8 public constant GUARD_ROTATE = 6;
+    /// @dev ADR-DUTY §4: the binary monthly invoice. No amount on the
+    ///      wire — the safe reads the executor's own LIVE tariff.
+    uint8 public constant GUARD_INVOICE = 7;
+
+    /// @notice The monthly duty tariff in stable-wei (ADR-DUTY §1):
+    ///         LIVE owner knob — the monthly reconciliation sets it to
+    ///         the actual burn × 1.10; the safes PULL it at every
+    ///         settlement (the single source of truth).
+    uint256 public dutyTariffWei;
+
+    /// @notice Duty service state per safe: stopped safes skip guard
+    ///         items until a delivery retry collects the standing
+    ///         demand and heals them (ADR-DUTY §5).
+    mapping(address => bool) public dutyStopped;
+
+    /// @notice The service is paid until (the vitrine's date).
+    mapping(address => uint256) public paidUntil;
 
     /// @dev Skip reasons: 1 stale/sane answer, 2 paused, 3 recovered,
     ///      4 unknown vault, 5 the vault call failed (isolated: one
@@ -93,6 +110,10 @@ contract Executor is AbstractCallback {
     ///      breakout faded before delivery — the live price fell back
     ///      below the trigger level.
     uint8 public constant GUARD_SKIP_FADED = 6;
+    /// @dev ADR-DUTY §5: the safe's duty service is stopped (the
+    ///      binary invoice failed twice — stage 2); items skip until
+    ///      a topped-up safe heals on the delivery retry.
+    uint8 public constant GUARD_SKIP_DUTY = 7;
 
     /// @notice Feed freshness bound at execution time (the brain has
     ///         its own per-rule bound; this is the second echelon).
@@ -115,6 +136,11 @@ contract Executor is AbstractCallback {
     event GuardPolicySet(uint64 maxStalenessSec);
     event GuardActed(uint8 indexed kind, address indexed asset, uint256 price, uint256 amountIn, uint256 amountOut);
     event GuardSkipped(uint8 indexed kind, address indexed feed, address indexed asset, uint8 reason);
+    /// @dev ADR-DUTY §4/§5: the binary invoice outcomes — paid (the
+    ///      collected amount) or the stop cry (the safe owes a month).
+    event DutyPaid(address indexed vault, uint256 collected);
+    event DutyStopped(address indexed vault);
+    event DutyTariffSet(uint256 tariffWei);
     event GuardPaused(address indexed asset, address indexed feed);
     event GuardResumed(address indexed asset, address indexed feed);
 
@@ -220,6 +246,14 @@ contract Executor is AbstractCallback {
         emit FeeTariffSet(feePerActionWei_, tankTargetWei_);
     }
 
+    /// @notice The duty tariff (ADR-DUTY §1): the LIVE reconciliation
+    ///         knob — the monthly actual burn × 1.10. Zero refuses new
+    ///         onboarding at the door (the factory checks).
+    function setDutyTariff(uint256 tariffWei_) external noDelegateCall onlyOwner {
+        dutyTariffWei = tariffWei_;
+        emit DutyTariffSet(tariffWei_);
+    }
+
     /// @notice Wire the door (the guard safe factory): its registry is
     ///         the admission, asked at action time. Zero unwires the
     ///         guard surface entirely (the kill-switch: every vault
@@ -321,7 +355,10 @@ contract Executor is AbstractCallback {
                 emit GuardResumed(asset_, feed_);
                 continue;
             }
-            if (it.kind != GUARD_TRIM && it.kind != GUARD_EXIT && it.kind != GUARD_REBUY && it.kind != GUARD_ROTATE) {
+            if (
+                it.kind != GUARD_TRIM && it.kind != GUARD_EXIT && it.kind != GUARD_REBUY && it.kind != GUARD_ROTATE
+                    && it.kind != GUARD_INVOICE
+            ) {
                 revert BadGuardKind();
             }
 
@@ -345,6 +382,18 @@ contract Executor is AbstractCallback {
             }
             if (!_admitted(it.vault)) {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_VAULT);
+                continue;
+            }
+            if (it.kind == GUARD_INVOICE) {
+                // the binary monthly call (ADR-DUTY §4) — no billing: the
+                // collection IS the payment
+                _invoiceItem(it, feed_, asset_);
+                continue;
+            }
+            // ADR-DUTY §5: a stopped safe heals first — a topped-up vault
+            // collects on this very delivery and the item proceeds
+            if (dutyStopped[it.vault] && !_dutyHeal(it.vault)) {
+                emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_DUTY);
                 continue;
             }
             if (it.kind == GUARD_ROTATE) {
@@ -381,6 +430,50 @@ contract Executor is AbstractCallback {
         }
         _sweepMargin();
         _checkEth();
+    }
+
+    /// @dev The binary invoice (ADR-DUTY §4): guardDuty() on the safe —
+    ///      stage 0/1 pays (DutyPaid, paidUntil +30d, the stop clears),
+    ///      stage 2 stops the service with the cry. Isolated frame: the
+    ///      guardAction loop stays stack-thin. No billing: the
+    ///      collection IS the payment.
+    function _invoiceItem(GuardItem calldata it, address feed_, address asset_) private {
+        (bool ok, bytes memory ret) = it.vault.call(abi.encodeWithSelector(IGuardVault.guardDuty.selector));
+        if (!ok) {
+            emit GuardSkipped(GUARD_INVOICE, feed_, asset_, GUARD_SKIP_VAULT_FAILED);
+            return;
+        }
+        (uint8 stage, uint256 collected) = abi.decode(ret, (uint8, uint256));
+        if (stage == 2) {
+            dutyStopped[it.vault] = true;
+            emit DutyStopped(it.vault);
+            return;
+        }
+        if (collected > 0) {
+            dutyStopped[it.vault] = false;
+            paidUntil[it.vault] = block.timestamp + 30 days;
+            emit DutyPaid(it.vault, collected);
+        }
+    }
+
+    /// @dev The stopped-safe heal (ADR-DUTY §5): retry the collection —
+    ///      success clears the stop (the paused item proceeds), stage 2
+    ///      keeps it stopped. Returns true when the service is live.
+    function _dutyHeal(address vault_) private returns (bool) {
+        (bool ok, bytes memory ret) = vault_.call(abi.encodeWithSelector(IGuardVault.guardDuty.selector));
+        if (!ok) {
+            return false;
+        }
+        (uint8 stage, uint256 collected) = abi.decode(ret, (uint8, uint256));
+        if (stage == 2) {
+            return false;
+        }
+        if (collected > 0) {
+            dutyStopped[vault_] = false;
+            paidUntil[vault_] = block.timestamp + 30 days;
+            emit DutyPaid(vault_, collected);
+        }
+        return true;
     }
 
     /// @dev The rotation carry (ADR-TREND-CORE §5): the FROM safe is

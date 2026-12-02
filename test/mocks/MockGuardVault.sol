@@ -97,6 +97,21 @@ contract MockGuardVault {
         return rotateReturns;
     }
 
+    /// @dev Duty recording (ADR-DUTY): the executor's GUARD_INVOICE item
+    ///      and the stopped-safe retry land here; configurable results
+    ///      model the three stages of the real vault's guardDuty().
+    uint8 public dutyStage;
+    uint256 public dutyCollected;
+
+    function setDutyResult(uint8 stage_, uint256 collected_) external {
+        dutyStage = stage_;
+        dutyCollected = collected_;
+    }
+
+    function guardDuty() external returns (uint8 stage, uint256 collected) {
+        return (dutyStage, dutyCollected);
+    }
+
     function chargeFee(uint256 weiAmount_) external {
         lastFeeCharged = weiAmount_;
         billedTotal += weiAmount_;

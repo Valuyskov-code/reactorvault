@@ -55,6 +55,10 @@
 #   presets 5/9/15-30, 8/15/25-50,       — HANDOFF 26.11 (vol bands of
 #            18/30/40-75, band ±10%,       the spectrum: low ≤2.5%/d,
 #            cooldown 1 h, maxStale 900    med ≤4, high >4)
+#   duty tariff $0.15/mo (150000)         — ADR-DUTY: actual burn x1.10
+#                                         (MCP-gated 04.12 before #5)
+#   gapMonths 4.8/6.3/11.3 (x10: 48/63/113) — ADR-DUTY, registry 01.12
+#   pocket = tariff x G + $0.5             — the factory computes at the door
 #   spectrum 9 assets                    — rh-spectrum-261126.json
 #                                         (measured 26.11)
 #   proxy 4663 0x476F…3585                — Reactive-Network
@@ -116,9 +120,13 @@ SPECTRUM="
 
 # ---- the three risk presets (level warn mid hard target band cooldown maxStale) ----
 # levels: 1 low (vol ≤2.5%/day), 2 medium (≤4%), 3 high (>4%) — the spectrum's bands
-PRESET_1="1 500 900 1500 3000 1000 $COOLDOWN $STALENESS"
-PRESET_2="2 800 1500 2500 5000 1000 $COOLDOWN $STALENESS"
-PRESET_3="3 1800 3000 4000 7500 1000 $COOLDOWN $STALENESS"
+DUTY_TARIFF=${MAIN_DUTY_TARIFF:-150000}     # $0.15/month (ADR-DUTY: actual burn x1.10, MCP-gated 04.12)
+GAP_1=48                                       # 4.8 dry months x10 (ADR-DUTY, registry 01.12)
+GAP_2=63                                       # 6.3
+GAP_3=113                                      # 11.3
+PRESET_1="1 500 900 1500 3000 1000 $COOLDOWN $STALENESS $GAP_1"
+PRESET_2="2 800 1500 2500 5000 1000 $COOLDOWN $STALENESS $GAP_2"
+PRESET_3="3 1800 3000 4000 7500 1000 $COOLDOWN $STALENESS $GAP_3"
 
 if [ "$RUN_LIVE" = "1" ]; then
   echo "== LIVE RUN (main: 1597 + 4663) =="
@@ -208,9 +216,11 @@ while IFS= read -r line; do
   sendR "$FACTORY" 'setSpectrumAsset(address,address,uint24,int24,bool)' $tok $fd $fee $ts true
 done <<< "$SPECTRUM"
 echo "  -- the risk presets (setRiskLevel ×3)"
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_1
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_2
-sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_3
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_1
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_2
+sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_3
+echo "  -- the duty tariff (ADR-DUTY: the door refuses an unset tariff)"
+sendR "$EXEC" 'setDutyTariff(uint256)' $DUTY_TARIFF
 
 echo "== [3] Reactive 1597: the brain at nonce N (mustBe), then the living wires"
 BRAIN_DEPLOYED=$(depM "RulesEngine.sol:RulesEngine"); [ -n "$BRAIN_DEPLOYED" ] || { [ "$RUN_LIVE" = 1 ] && { echo "❌ brain deploy failed"; exit 1; }; }

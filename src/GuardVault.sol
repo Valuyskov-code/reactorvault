@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import {IGuardVault} from "./IGuardVault.sol";
+import {IGuardVault, IDutySource} from "./IGuardVault.sol";
 import {ISwapAdapter} from "./ISwapAdapter.sol";
 import {IAggregatorV3} from "./IAggregatorV3.sol";
 
@@ -49,6 +49,25 @@ contract GuardVault is IGuardVault {
     ///         anomalous charge (revert + event). Default 1 stable unit.
     uint256 public feeCap = 1 * 10 ** 6;
 
+    /// ------------------------------------------------ Duty (ADR-DUTY)
+    /// @notice The service reserve floor: the stable side below this
+    ///         belongs to the watch (trades never spend it; invoices
+    ///         pay from it). Set once at creation by the factory:
+    ///         tariff × G + $0.5 (G = the level's dry-spell months).
+    uint256 public immutable pocketWei;
+
+    /// @notice The duty meter anchor: the last time the duty part of
+    ///         the obligations was settled (or written off).
+    uint64 public lastDutySettle;
+
+    /// @dev The margin-sale re-entry guard: the duty settlement's own
+    ///      swap must not settle again (the Erc20AssetVault's
+    ///      notRecalling pattern).
+    bool private _settling;
+
+    /// @notice A month of duty, in seconds (the billing period).
+    uint256 public constant DUTY_MONTH = 2_592_000;
+
     address private immutable _original;
 
     event Deposited(address indexed user, address indexed token, uint256 amount);
@@ -59,6 +78,7 @@ contract GuardVault is IGuardVault {
     event FeeAccrued(uint256 weiAmount);
     event FeesCollected(address indexed to, uint256 weiAmount);
     event GuardRotated(address indexed to, uint256 amount);
+    event DutyCollected(uint256 amount);
     event FeeCapSet(uint256 cap);
     event SlippageSet(uint64 bps);
     event FeedSet(address feed);
@@ -93,15 +113,17 @@ contract GuardVault is IGuardVault {
     /// @dev owner_ = address(0) keeps the direct-deploy semantics
     ///      (owner = msg.sender); the FACTORY passes its client
     ///      (D-2611-3: the vault belongs to the client, not the
-    ///      deploying factory). Custody assignment only — the money
-    ///      logic is untouched.
+    ///      deploying factory). pocketWei_ = the service reserve floor
+    ///      (the factory's D×G+$0.5; 0 = no floor). Custody assignment
+    ///      only — the money logic is untouched.
     constructor(
         address asset_,
         address stable_,
         address feed_,
         address swapAdapter_,
         address executor_,
-        address owner_
+        address owner_,
+        uint256 pocketWei_
     ) {
         if (
             asset_ == address(0) || stable_ == address(0) || feed_ == address(0) || swapAdapter_ == address(0)
@@ -115,6 +137,8 @@ contract GuardVault is IGuardVault {
         stable = stable_;
         feed = IAggregatorV3(feed_);
         swapAdapter = ISwapAdapter(swapAdapter_);
+        pocketWei = pocketWei_;
+        lastDutySettle = uint64(block.timestamp);
         _original = address(this);
     }
 
@@ -205,6 +229,9 @@ contract GuardVault is IGuardVault {
 
     /// @notice Trim back toward the target share: sells asset when the
     ///         share is above target+band; a no-op inside the band.
+    ///         The share runs on TRADABLE capital — the stable below
+    ///         the pocket floor is prepaid service money, not risk
+    ///         capital (ADR-DUTY §2).
     function guardTrim(uint256 targetBps_, uint256 bandBps_)
         external
         override
@@ -214,7 +241,7 @@ contract GuardVault is IGuardVault {
     {
         uint256 price = _price();
         if (price == 0) return (0, 0);
-        uint256 total = _totalValue(price);
+        uint256 total = _assetValue(price) + _tradableStable();
         if (total == 0) return (0, 0);
         uint256 share = _assetValue(price) * 10_000 / total;
         if (share <= targetBps_ + bandBps_) return (0, 0);
@@ -241,6 +268,8 @@ contract GuardVault is IGuardVault {
 
     /// @notice Buy the asset back up to the target share when the
     ///         share is below target-band; a no-op at/above the band.
+    ///         Trades only the stable ABOVE the pocket floor — the
+    ///         reserve is never spent on the risky leg (ADR-DUTY §2).
     function guardRebuy(uint256 targetBps_, uint256 bandBps_)
         external
         override
@@ -250,13 +279,15 @@ contract GuardVault is IGuardVault {
     {
         uint256 price = _price();
         if (price == 0) return (0, 0);
-        uint256 total = _totalValue(price);
+        uint256 tradable = _tradableStable();
+        uint256 assetValue = _assetValue(price);
+        uint256 total = assetValue + tradable;
         if (total == 0) return (0, 0);
-        uint256 share = _assetValue(price) * 10_000 / total;
+        uint256 share = assetValue * 10_000 / total;
         if (share >= targetBps_ - bandBps_) return (0, 0);
         uint256 desired = total * targetBps_ / 10_000;
-        amountIn = desired - _assetValue(price); // affordable by construction (target < 100%)
-        if (amountIn == 0) return (0, 0);
+        amountIn = desired - assetValue; // affordable by construction (target < 100%)
+        if (amountIn == 0 || amountIn > tradable) return (0, 0);
         amountOut = _swap(3, stable, asset, amountIn);
     }
 
@@ -290,25 +321,163 @@ contract GuardVault is IGuardVault {
         emit FeeAccrued(weiAmount_);
     }
 
-    /// @dev Cash-event settlement: accrued fees leave to the executor
+    /// @dev Cash-event settlement: ACCRUED fees leave to the executor
     ///      out of the STABLE side, bounded by what is actually there;
     ///      a failing transfer defers (the debt stays accrued) — the
     ///      exit is never blocked by the fee circuit.
+    ///      ADR-DUTY §3: this is now the MERGED obligations settlement
+    ///      — ONE ledger, two sources (the duty meter + the action
+    ///      fees), collected before anything leaves the safe. A
+    ///      shortfall tries the penalty-free margin sale; whatever
+    ///      remains uncollectible is written off (the meter resets —
+    ///      "no remainder exists", the leak bounded by the month cap).
     function _collectFees() internal {
-        uint256 pay = accruedFees;
-        if (pay == 0) return;
-        uint256 have = stableBalance();
-        if (pay > have) pay = have;
-        if (pay == 0) return;
-        accruedFees -= pay;
-        feesPaidOut += pay;
-        emit FeesCollected(executor, pay);
-        if (!_push(stable, executor, pay)) {
-            // non-standard token behavior: revert the accounting, keep
-            // the debt accrued, never block the caller
-            accruedFees += pay;
-            feesPaidOut -= pay;
+        if (_settling) {
+            return; // the margin sale's own swap: no re-entry
         }
+        uint256 duty = _dutyDebt();
+        uint256 total = duty + accruedFees;
+        if (total == 0) {
+            return;
+        }
+        uint256 have = stableBalance();
+        if (have < total) {
+            // the penalty-free margin sale of the minimum (§4)
+            _settling = true;
+            _sellFor(total - have);
+            _settling = false;
+            have = stableBalance();
+        }
+        if (have == 0) {
+            // nothing collectible: write the meter off, defer the fees
+            lastDutySettle = uint64(block.timestamp);
+            return;
+        }
+        _payObligations(duty, have < total ? have : total);
+    }
+
+    /// @dev The actual payment: duty first (service continuity), the
+    ///      fee part second; ONE transfer to the executor. A failing
+    ///      transfer defers the whole thing (non-standard token edge).
+    function _payObligations(uint256 dutyDemand, uint256 payTotal) private {
+        if (payTotal == 0) {
+            return;
+        }
+        if (!_push(stable, executor, payTotal)) {
+            return; // defer everything
+        }
+        uint256 payDuty = dutyDemand < payTotal ? dutyDemand : payTotal;
+        uint256 payFees = payTotal - payDuty;
+        accruedFees -= payFees;
+        feesPaidOut += payFees;
+        if (payFees > 0) {
+            emit FeesCollected(executor, payFees);
+        }
+        lastDutySettle = uint64(block.timestamp); // no remainder exists
+        if (payDuty > 0) {
+            emit DutyCollected(payDuty);
+        }
+    }
+
+    /// @dev The executor's LIVE tariff (the reconciliation knob), pulled
+    ///      Compound-style from the immutable pair. A non-contract
+    ///      executor answers 0 — no duty (the legacy-test pin).
+    function _dutyRate() private view returns (uint256) {
+        if (executor.code.length == 0) {
+            return 0;
+        }
+        try IDutySource(executor).dutyTariffWei() returns (uint256 rate) {
+            return rate;
+        } catch {
+            return 0;
+        }
+    }
+
+    /// @dev The meter: elapsed × tariff / month, computed on demand
+    ///      (sub-wei rounding), capped at one month — the monthly fix.
+    function _dutyDebt() private view returns (uint256) {
+        uint256 rate = _dutyRate();
+        if (rate == 0) {
+            return 0;
+        }
+        uint256 debt = (block.timestamp - lastDutySettle) * rate / DUTY_MONTH;
+        return debt > rate ? rate : debt;
+    }
+
+    /// @notice The current duty debt (the meter, for tests and vitrine).
+    function dutyDebtOf() external view returns (uint256) {
+        return _dutyDebt();
+    }
+
+    /// @dev The penalty-free margin sale (ADR-DUTY §4): sell the MINIMUM
+    ///      asset to cover `deficit` stables-wei. One quote-correction
+    ///      step absorbs the spread; minOut = the deficit itself — a
+    ///      fill below it reverts (caught: a thin moment defers or
+    ///      stops, never a silent bad fill). GuardSwap kind 4.
+    function _sellFor(uint256 deficit) private returns (bool) {
+        uint256 price = _price();
+        if (price == 0 || deficit == 0) {
+            return false;
+        }
+        uint256 amountIn = deficit * 1e20 / price;
+        if (amountIn == 0 || amountIn > assetBalance()) {
+            return false;
+        }
+        ISwapAdapter ad = swapAdapter;
+        try ad.getAmountOut(asset, stable, amountIn) returns (uint256 quoted) {
+            if (quoted < deficit) {
+                amountIn = amountIn * deficit / quoted + 1; // one correction step
+                if (amountIn > assetBalance()) {
+                    return false;
+                }
+            }
+        } catch {
+            return false;
+        }
+        if (!_approve(asset, address(ad), amountIn)) {
+            return false;
+        }
+        try ad.swap(asset, stable, amountIn, deficit) returns (uint256 got) {
+            emit GuardSwap(4, asset, stable, amountIn, got); // P9: after the fill
+            return true;
+        } catch {
+            return false; // a thin moment: quiet defer
+        }
+    }
+
+    /// @notice The binary monthly invoice (ADR-DUTY §4): the executor
+    ///         collects the full demand — the duty meter (capped at
+    ///         one month at the CURRENT tariff) plus accrued action
+    ///         fees — stage 0 from the stable side, stage 1 via the
+    ///         margin sale, stage 2 = NOTHING PARTIAL: no collection,
+    ///         the meter stands for the retry, the service stops.
+    function guardDuty() external override onlyExecutor noDelegateCall returns (uint8 stage, uint256 collected) {
+        uint256 duty = _dutyDebt();
+        uint256 total = duty + accruedFees;
+        if (total == 0) {
+            return (0, 0);
+        }
+        uint256 have = stableBalance();
+        uint8 viaSale = 0;
+        if (have < total) {
+            _settling = true;
+            if (_sellFor(total - have)) {
+                viaSale = 1;
+            }
+            _settling = false;
+            have = stableBalance();
+        }
+        if (have >= total) {
+            _payObligations(duty, total);
+            return (viaSale, total);
+        }
+        return (2, 0); // binary: the debt stands, nothing partial
+    }
+
+    /// @dev The tradable stable: the side above the pocket floor.
+    function _tradableStable() private view returns (uint256) {
+        uint256 s = stableBalance();
+        return s > pocketWei ? s - pocketWei : 0;
     }
 
     // ------------------------------------------------------------- internals

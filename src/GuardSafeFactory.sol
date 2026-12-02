@@ -4,6 +4,7 @@ pragma solidity ^0.8.29;
 import {GuardVault} from "./GuardVault.sol";
 import {UniswapV4RhSwapAdapter, IPoolManagerRh} from "./adapters/UniswapV4RhSwapAdapter.sol";
 import {IAggregatorV3} from "./IAggregatorV3.sol";
+import {IDutySource} from "./IGuardVault.sol";
 
 /// @title GuardSafeFactory — the client's door into the guard vertical
 ///        (D-2611-3: per-client vaults + reactive self-service onboarding)
@@ -59,7 +60,9 @@ contract GuardSafeFactory {
     /// @notice One risk level = one fixed preset (the client's only
     ///         choice; the numbers come from the market anchors:
     ///         buffer-ladder 9/15/30% tiers, calibrated by the
-    ///         selection script's measured volatility).
+    ///         selection script's measured volatility). gapMonths10 =
+    ///         the level's dry-spell months × 10 (48/63/113 —
+    ///         ADR-DUTY §2: pocket = tariff × G + $0.5).
     struct RiskLevel {
         bool active;
         uint64 warnBps;
@@ -69,6 +72,7 @@ contract GuardSafeFactory {
         uint64 bandBps;
         uint64 cooldown;
         uint64 maxStaleSec;
+        uint64 gapMonths10;
     }
     mapping(uint8 => RiskLevel) public riskLevelOf;
 
@@ -110,6 +114,7 @@ contract GuardSafeFactory {
     error LevelNotOfferable();
     error OnboardingPaused();
     error DeadFeed();
+    error DutyTariffUnset();
     error DelegateCallNotAllowed();
 
     modifier onlyOwner() {
@@ -164,12 +169,14 @@ contract GuardSafeFactory {
         uint64 targetBps_,
         uint64 bandBps_,
         uint64 cooldown_,
-        uint64 maxStaleSec_
+        uint64 maxStaleSec_,
+        uint64 gapMonths10_
     ) external onlyOwner noDelegateCall {
         if (!(warnBps_ > 0 && warnBps_ < midBps_ && midBps_ < hardBps_ && hardBps_ <= 10_000)) {
             revert BadParams();
         }
         if (targetBps_ > 10_000 || bandBps_ >= targetBps_ || cooldown_ == 0 || maxStaleSec_ == 0) revert BadParams();
+        if (gapMonths10_ == 0) revert BadParams();
         RiskLevel storage r = riskLevelOf[level_];
         r.active = true;
         r.warnBps = warnBps_;
@@ -179,6 +186,7 @@ contract GuardSafeFactory {
         r.bandBps = bandBps_;
         r.cooldown = cooldown_;
         r.maxStaleSec = maxStaleSec_;
+        r.gapMonths10 = gapMonths10_;
         emit RiskLevelSet(level_, warnBps_, midBps_, hardBps_);
     }
 
@@ -222,7 +230,15 @@ contract GuardSafeFactory {
             adapterOf[asset_] = adapter;
         }
 
-        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, msg.sender));
+        // the service reserve floor (ADR-DUTY §2): tariff × G + $0.5,
+        // read from the executor's LIVE tariff at creation — the one
+        // "agreement at the door" (the rate itself stays live). An
+        // unset tariff refuses onboarding: no free rides by accident.
+        uint256 tariff = IDutySource(executor).dutyTariffWei();
+        if (tariff == 0) revert DutyTariffUnset();
+        uint256 pocket = tariff * r.gapMonths10 / 10 + 500_000;
+
+        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, msg.sender, pocket));
         vaultKnown[vault] = true;
 
         uint256 packedLadder = _packLadder(r);

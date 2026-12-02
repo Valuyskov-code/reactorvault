@@ -64,6 +64,7 @@ contract GuardIntegrationTest is Test {
         vault = new AssetVault();
         fund = new GasVault();
         executor = new Executor(rulesEngine, IPayable(payable(proxy)), IExecutorVault(address(vault)), fund);
+        executor.setDutyTariff(150_000); // ADR-DUTY
         vault.setGasVault(fund);
         vault.authorizeExecutor(address(executor));
         fund.authorizeExecutor(address(executor));
@@ -72,7 +73,7 @@ contract GuardIntegrationTest is Test {
         // call-free — the money path below swaps in the mock AMM)
         factory = new GuardSafeFactory(address(executor), address(usdg), makeAddr("pm"), makeAddr("quoter"));
         factory.setSpectrumAsset(address(stock), feedAddr, 3000, 60, true);
-        factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, 1 hours, 900);
+        factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, 1 hours, 900, 48);
         // the door IS the registry: the executor asks it at action time
         executor.setGuardFactory(address(factory));
         executor.setGuardStaleness(900);
@@ -117,12 +118,13 @@ contract GuardIntegrationTest is Test {
 
     function testTrim_FullMoneyPath() public {
         vm.expectEmit(true, true, false, true);
-        emit GuardActed(TRIM, address(stock), PRICE, 3.5e18, 350e6);
+        emit GuardActed(TRIM, address(stock), PRICE, 3_506_100_000_000_000_000, 350_610_000);
         _guard(TRIM, TARGET, BAND, 0);
 
-        // the safe is back inside the band: share = 50%
-        assertEq(guardVault.assetBalance(), 6.5e18, "share restored");
-        assertEq(guardVault.stableBalance(), 650e6);
+        // the safe is back at the target share of TRADABLE capital
+        // (the $1.22 pocket floor is prepaid service money, ADR-DUTY)
+        assertEq(guardVault.assetBalance(), 6_493_900_000_000_000_000, "share restored");
+        assertEq(guardVault.stableBalance(), 650_610_000);
         // pay-on-delivery (ADR-GAS): the served action ACCRUED the fee;
         // settlement rides the next cash event (the AssetVault pattern)
         assertEq(guardVault.accruedFees(), 500_000, "fee accrued at the served action");
@@ -142,7 +144,7 @@ contract GuardIntegrationTest is Test {
     function testStrangerVault_DoorRefuses() public {
         vm.prank(alice);
         GuardVault stranger =
-            new GuardVault(address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0));
+            new GuardVault(address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0), 0);
         vm.startPrank(alice);
         stock.approve(address(stranger), 10e18);
         usdg.approve(address(stranger), 300e6);
@@ -215,7 +217,7 @@ contract GuardIntegrationTest is Test {
         _guard(RESUME, 0, 0, 0);
         assertFalse(executor.guardPaused(address(stock)));
         _guard(TRIM, TARGET, BAND, 0);
-        assertEq(guardVault.assetBalance(), 6.5e18, "resumed: the trim lands");
+        assertEq(guardVault.assetBalance(), 6_493_900_000_000_000_000, "resumed: the trim lands");
     }
 
     function testExit_VerifiedBound() public {

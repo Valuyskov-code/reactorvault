@@ -111,11 +111,19 @@ contract RulesEngine is AbstractReactive {
     uint8 public constant GUARD_REBUY = 3;
     uint8 public constant GUARD_PAUSE = 4;
     uint8 public constant GUARD_RESUME = 5;
+
+    /// @notice A month of duty, in seconds (ADR-DUTY: the billing
+    ///         period, same constant the vault and executor use).
+    uint256 public constant DUTY_MONTH = 2_592_000;
     /// @dev ADR-TREND-CORE §8: the rotation carry. vault = the FROM
     ///      safe, param = the TO safe, bound = 0 (the carry does not
     ///      depend on the breakout still holding — the paired REBUY
     ///      carries the bound and re-verifies it).
     uint8 public constant GUARD_ROTATE = 6;
+    /// @dev ADR-DUTY §4: the binary monthly invoice. No amount on the
+    ///      wire — the safe reads the executor's own LIVE tariff; the
+    ///      brain only says WHO and WHEN (the calendar below).
+    uint8 public constant GUARD_INVOICE = 7;
 
     /// @notice FEED-level record: liveness, pause, routing, clients.
     struct GuardFeed {
@@ -152,6 +160,9 @@ contract RulesEngine is AbstractReactive {
         uint8 exitDepth; // channel depth this round: 0, 1 fast, 2 N, 3 2N
         uint256 roundEntry; // the breakout price of the current round
         bool lastWinner; // the last closed round was profitable
+        /// ADR-DUTY §4: the billing calendar anchor — the invoice month
+        /// counts from the arming; the cron patrol re-fires it monthly.
+        uint64 lastDutyAt;
     }
 
     /// @notice CLIENT-level core (ADR-TREND-CORE §5): where the
@@ -382,6 +393,7 @@ contract RulesEngine is AbstractReactive {
         c.exitDepth = 0;
         c.roundEntry = 0;
         c.lastWinner = false;
+        c.lastDutyAt = uint64(block.timestamp); // ADR-DUTY: a month from arming
 
         GuardCore storage core = guardCores[p_.client];
         if (!core.started) {
@@ -513,6 +525,12 @@ contract RulesEngine is AbstractReactive {
     function guardCoreOf(address client_) external view returns (bool waiting, address currentVault) {
         GuardCore storage core = guardCores[client_];
         return (core.waiting, core.currentVault);
+    }
+
+    /// @notice The duty calendar anchor of one client rule (ADR-DUTY
+    ///         §4): the invoice fires when now ≥ lastDutyAt + 30 days.
+    function guardLastDutyOf(uint256 chainId_, address feed_, address vault_) external view returns (uint256) {
+        return guardClients[clientKey(guardKey(chainId_, feed_), vault_)].lastDutyAt;
     }
 
     function initialize(
@@ -658,6 +676,7 @@ contract RulesEngine is AbstractReactive {
             }
         }
         _checkGuardStaleness();
+        _checkDutyCalendar();
 
         Rule storage rule = rules[ruleKey(log_.chainId, log_.topic0)];
         if (!rule.active) {
@@ -1207,6 +1226,57 @@ contract RulesEngine is AbstractReactive {
         fired[k] = _guardItem(c.vault, GUARD_TRIM, c.targetBps + c.bandBps, 0, 0);
         emit TrendFired(GUARD_TRIM, feed_, chainId_, price, 0, c.stepIndex, c.exitDepth);
         return k + 1;
+    }
+
+    /// @dev The duty calendar (ADR-DUTY §4): rides the SAME cron patrol
+    ///      as the staleness pass — any non-feed event checks every
+    ///      armed client's month; due clients ride one INVOICE batch
+    ///      per feed (the burn stays per-event). A BLIND tape never
+    ///      bills: the feed's last answer must be fresher than the
+    ///      client's own staleness bound (the executor re-verifies at
+    ///      delivery anyway). Write-ahead: the calendar advances on the
+    ///      fire, a lost delivery skips the month (the re-set hatch).
+    function _checkDutyCalendar() private {
+        uint256 nFeeds = guardFeedList.length;
+        if (nFeeds == 0) {
+            return;
+        }
+        for (uint256 i = 0; i < nFeeds; i++) {
+            bytes32 fkey = guardFeedList[i];
+            GuardFeed storage f = guardFeeds[fkey];
+            if (!f.active) {
+                continue;
+            }
+            uint256 n = f.clients.length;
+            if (n == 0) {
+                continue;
+            }
+            GuardItem[] memory items = new GuardItem[](n);
+            uint256 k = 0;
+            for (uint256 j = 0; j < n; j++) {
+                GuardClient storage c = guardClients[f.clients[j]];
+                if (!c.active || c.lastDutyAt == 0) {
+                    continue;
+                }
+                if (block.timestamp < c.lastDutyAt + DUTY_MONTH) {
+                    continue; // the month is not up
+                }
+                if (f.lastUpdateTs == 0 || block.timestamp > f.lastUpdateTs + c.maxStaleSec) {
+                    continue; // a blind tape never bills
+                }
+                items[k] = GuardItem({vault: c.vault, kind: GUARD_INVOICE, param: 0, param2: 0, bound: 0});
+                k += 1;
+                c.lastDutyAt = uint64(block.timestamp); // write-ahead
+            }
+            if (k == 0) {
+                continue;
+            }
+            GuardItem[] memory batch = new GuardItem[](k);
+            for (uint256 j = 0; j < k; j++) {
+                batch[j] = items[j];
+            }
+            _fireBatch(f.feed, f.asset, f.destChainId, block.number, batch);
+        }
     }
 
     /// @dev The batched orders, GAS-CHUNKED: at most GUARD_BATCH_MAX_ITEMS

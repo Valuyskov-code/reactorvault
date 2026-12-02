@@ -93,8 +93,9 @@ contract GuardSafeFactoryTest is Test {
         );
         feed = new MockFeed();
         factory = new GuardSafeFactory(address(exec), usdg, pm, quoter);
+        exec.setDutyTariff(150_000); // ADR-DUTY: the door refuses an unset tariff
         factory.setSpectrumAsset(tsla, address(feed), 3000, 60, true);
-        factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE);
+        factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE, 48);
         exec.setGuardFactory(address(factory));
 
         vm.warp(4 hours);
@@ -203,7 +204,7 @@ contract GuardSafeFactoryTest is Test {
 
     function test_BadLadder_Refused() public {
         vm.expectRevert(GuardSafeFactory.BadParams.selector);
-        factory.setRiskLevel(2, 1000, 1000, 2000, 5000, 1000, COOLDOWN, MAX_STALE); // warn == mid
+        factory.setRiskLevel(2, 1000, 1000, 2000, 5000, 1000, COOLDOWN, MAX_STALE, 48); // warn == mid
     }
 
     // ------------------------------------------------------------- the full loop

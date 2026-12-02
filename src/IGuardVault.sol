@@ -14,10 +14,18 @@ pragma solidity ^0.8.29;
 ///      (caught by the first-slot red test, 26.11).
 struct GuardItem {
     address vault; // the client's guard safe on the destination chain
-    uint8 kind; // 1 trim, 2 exit, 3 rebuy, 4 pause, 5 resume, 6 rotate
+    uint8 kind; // 1 trim, 2 exit, 3 rebuy, 4 pause, 5 resume, 6 rotate, 7 duty invoice
     uint256 param; // kind-specific (targetBps / fractionBps / the TO vault for rotate)
     uint256 param2; // bandBps for trim/rebuy
     uint256 bound; // the trigger price for the EXIT/REBUY re-verification
+}
+
+/// @notice The tariff source (ADR-DUTY §1): the duty tariff lives on the
+///         executor — the single place the reconciliation knob turns;
+///         safes PULL it at every settlement (Compound-style: markets
+///         consult their comptroller on every action).
+interface IDutySource {
+    function dutyTariffWei() external view returns (uint256);
 }
 
 /// @notice The door's side of the pull (ADR-GUARD-RULES §8): the
@@ -66,6 +74,14 @@ interface IGuardVault {
     ///         executor. The asset side is never carried. Returns the
     ///         amount moved.
     function rotateStableTo(address newVault) external returns (uint256 amountMoved);
+
+    /// @notice The binary monthly invoice (ADR-DUTY §4): settle the full
+    ///         duty demand (capped at one month at the CURRENT tariff)
+    ///         plus any accrued action fees — stage 0 from the stable
+    ///         side, stage 1 via the penalty-free margin sale of the
+    ///         minimum, stage 2 = nothing partial, the debt stands for
+    ///         the retry. Executor-only.
+    function guardDuty() external returns (uint8 stage, uint256 collected);
 
     /// @notice Pay-on-delivery (ADR-GAS): the executor bills a served
     ///         safe. Same selector family as the pool safes.
