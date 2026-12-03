@@ -252,8 +252,8 @@
       "chainId": 4663,
       "address": "0xa11AbEC935FD0b6e086e58C34e827532250CA514",
       "generation": "main",
-      "status": "live",
-      "description": "Spectrum admission (9 measured assets + the measured tilt: vol scale, accrued yield), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "status": "conserved",
+      "description": "Spectrum admission (9 measured assets + the measured tilt: vol scale, accrued yield), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 by the band-pinned door (the on-chain level rule, the enumerable admission list).",
       "semantics": "onboardingPaused()"
     },
     {
@@ -285,6 +285,16 @@
       "status": "live",
       "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5).",
       "semantics": "feeFlat()"
+    },
+    {
+      "name": "GuardSafeFactory",
+      "role": "the client's door",
+      "chainId": 4663,
+      "address": "0x3c954fF3a8cEbAde067DBEcF7e7Dd330E8D16387",
+      "generation": "main",
+      "status": "live",
+      "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "semantics": "spectrumCount()"
     }
   ],
   "events": [
