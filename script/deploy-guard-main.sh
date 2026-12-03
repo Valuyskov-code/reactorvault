@@ -139,17 +139,20 @@ STALENESS=900
 COOLDOWN=3600
 
 # ---- the measured spectrum (rh-spectrum-261126.json, 9 admitted) ----
-# "token feed fee tickSpacing" per line; feeds = the Chainlink emitters
+# "token feed fee tickSpacing band" per line; feeds = the Chainlink
+# emitters; the band = the admission level (1/2/3 = low/medium/high
+# vol) — the door refuses a mismatched level seat (the on-chain
+# "client picks the level, the algorithm picks the asset" rule)
 SPECTRUM="
-0x117cc2133c37B721F49dE2A7a74833232B3B4C0C 0x319724394D3A0e3669269846abE664Cd621f9f6A 500 5    # SPY
-0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9 0x6B22A786bAa607d76728168703a39Ea9C99f2cD0 3000 60 # AAPL
-0x322F0929c4625eD5bAd873c95208D54E1c003b2d 0x39eDf5ef54150A30d2C4F1b982FbB8f93050BC37 3000 60 # TSLA
-0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35 0x7C38C00C30BEe9378381E7B6135d7283356D71b1 3000 60 # META
-0xec262a75e413fAfD0dF80480274532C79D42da09 0x396118bdFB181e6240E74D243F266B061c0edc3D 2500 25 # MSTR
-0xe93237C50D904957Cf27E7B1133b510C669c2e74 0x45C3C877C15E6BA2EBB19eA114Ea508d14C1Af2E 3000 60 # MSFT
-0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC 0x321A36e441DfBadA01Aa6f9884F14a344E133D1F 2800 28 # NVDA
-0xa30FA36Db767ad9eD3f7a60fC79526fB4d56D344 0x75a9c76Ef439e2C7c2E5a34Ab105EcFe3766431c 1200 15 # USO
-0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3 0x53e040D2C8c9278cBc4b702328aC652068a0E063 3000 60 # GOOGL
+0x117cc2133c37B721F49dE2A7a74833232B3B4C0C 0x319724394D3A0e3669269846abE664Cd621f9f6A 500 5 1    # SPY
+0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9 0x6B22A786bAa607d76728168703a39Ea9C99f2cD0 3000 60 1 # AAPL
+0x322F0929c4625eD5bAd873c95208D54E1c003b2d 0x39eDf5ef54150A30d2C4F1b982FbB8f93050BC37 3000 60 2 # TSLA
+0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35 0x7C38C00C30BEe9378381E7B6135d7283356D71b1 3000 60 2 # META
+0xec262a75e413fAfD0dF80480274532C79D42da09 0x396118bdFB181e6240E74D243F266B061c0edc3D 2500 25 3 # MSTR
+0xe93237C50D904957Cf27E7B1133b510C669c2e74 0x45C3C877C15E6BA2EBB19eA114Ea508d14C1Af2E 3000 60 2 # MSFT
+0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC 0x321A36e441DfBadA01Aa6f9884F14a344E133D1F 2800 28 3 # NVDA
+0xa30FA36Db767ad9eD3f7a60fC79526fB4d56D344 0x75a9c76Ef439e2C7c2E5a34Ab105EcFe3766431c 1200 15 2 # USO
+0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3 0x53e040D2C8c9278cBc4b702328aC652068a0E063 3000 60 2 # GOOGL
 "
 
 # ---- the three risk presets (level warn mid hard target band cooldown maxStale) ----
@@ -254,12 +257,13 @@ sendR "$EXEC" 'setGuardFactory(address)' "$FACTORY"
 sendR "$EXEC" 'setGuardStaleness(uint64)' "$STALENESS"
 sendR "$EXEC" 'setFeeTariff(uint256,uint256)' $FEE_PER_ACTION $TANK_TARGET
 
-echo "  -- the spectrum: 9 measured assets (setSpectrumAsset)"
+echo "  -- the spectrum: 9 measured assets, band-pinned (setSpectrumAsset)"
 while IFS= read -r line; do
   [ -z "$(echo "$line" | tr -d '[:space:]')" ] && continue
   tok=$(echo "$line" | awk '{print $1}'); fd=$(echo "$line" | awk '{print $2}')
   fee=$(echo "$line" | awk '{print $3}'); ts=$(echo "$line" | awk '{print $4}')
-  sendR "$FACTORY" 'setSpectrumAsset(address,address,uint24,int24,bool)' $tok $fd $fee $ts true
+  band=$(echo "$line" | awk '{print $5}')
+  sendR "$FACTORY" 'setSpectrumAsset(address,address,uint24,int24,bool,uint8)' $tok $fd $fee $ts true $band
 done <<< "$SPECTRUM"
 echo "  -- the risk presets (setRiskLevel ×3)"
 sendR "$FACTORY" 'setRiskLevel(uint8,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)' $PRESET_1

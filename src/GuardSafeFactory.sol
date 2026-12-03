@@ -53,6 +53,12 @@ contract GuardSafeFactory {
         address feed; // the Chainlink emitter on this chain
         uint24 fee; // the chosen v4 pool tier (hookless only)
         int24 tickSpacing;
+        /// The admission band (the measured vol band: low/medium/high =
+        /// 1/2/3). The product rule "the client picks the level, the
+        /// algorithm picks the asset" is an ON-CHAIN invariant: the door
+        /// refuses a seat whose band differs from the requested level
+        /// (LevelMismatch) — no operator discipline involved.
+        uint8 level;
         /// ADR-ENTRY §6 — the measured per-asset tilt:
         /// targetScaleBps: the level's TARGET share scales by the
         ///   asset's measured volatility (CTA vol-targeting canon:
@@ -70,6 +76,14 @@ contract GuardSafeFactory {
     }
     mapping(address => SpectrumEntry) public spectrumOf;
     address[] public spectrumList;
+
+    /// @notice The door's admission list is ENUMERABLE: any consumer
+    ///         (the entry rank, the future completion contract, a
+    ///         judge's agent) reads the whole offered set off the
+    ///         chain — no out-of-band files.
+    function spectrumCount() external view returns (uint256) {
+        return spectrumList.length;
+    }
 
     /// @notice One risk level = one fixed preset (the client's only
     ///         choice; the numbers come from the market anchors:
@@ -117,7 +131,9 @@ contract GuardSafeFactory {
         uint256 packedLadder,
         uint256 packedOps
     );
-    event SpectrumAssetSet(address indexed asset, address feed, uint24 fee, int24 tickSpacing, bool active);
+    event SpectrumAssetSet(
+        address indexed asset, address feed, uint24 fee, int24 tickSpacing, bool active, uint8 level
+    );
     event SpectrumMetaSet(address indexed asset, uint16 targetScaleBps, uint16 accruedYieldBps);
     event RiskLevelSet(uint8 indexed level, uint64 warnBps, uint64 midBps, uint64 hardBps);
     event OnboardingPausedSet(bool paused);
@@ -127,6 +143,7 @@ contract GuardSafeFactory {
     error BadParams();
     error AssetNotOfferable();
     error LevelNotOfferable();
+    error LevelMismatch();
     error OnboardingPaused();
     error DeadFeed();
     error DutyTariffUnset();
@@ -156,14 +173,21 @@ contract GuardSafeFactory {
 
     // ------------------------------------------------------------- config
 
-    /// @notice Pin one offerable asset (from the measured spectrum).
-    function setSpectrumAsset(address asset_, address feed_, uint24 fee_, int24 tickSpacing_, bool active_)
-        external
-        onlyOwner
-        noDelegateCall
-    {
+    /// @notice Pin one offerable asset (from the measured spectrum)
+    ///         together with its admission band. The door later refuses
+    ///         a level seat on a mismatched band — the "client picks
+    ///         the level, the algorithm picks the asset" rule, enforced.
+    function setSpectrumAsset(
+        address asset_,
+        address feed_,
+        uint24 fee_,
+        int24 tickSpacing_,
+        bool active_,
+        uint8 level_
+    ) external onlyOwner noDelegateCall {
         if (asset_ == address(0) || feed_ == address(0) || asset_ == stable) revert ZeroAddress();
         if (fee_ == 0 || fee_ > 1_000_000 || tickSpacing_ <= 0) revert BadParams();
+        if (level_ < 1 || level_ > 3) revert BadParams();
         SpectrumEntry storage e = spectrumOf[asset_];
         if (!e.active && active_) {
             spectrumList.push(asset_);
@@ -172,10 +196,11 @@ contract GuardSafeFactory {
         e.feed = feed_;
         e.fee = fee_;
         e.tickSpacing = tickSpacing_;
+        e.level = level_;
         if (e.targetScaleBps == 0) {
             e.targetScaleBps = 10_000; // the level as-is until the measured scale is pinned
         }
-        emit SpectrumAssetSet(asset_, feed_, fee_, tickSpacing_, active_);
+        emit SpectrumAssetSet(asset_, feed_, fee_, tickSpacing_, active_, level_);
     }
 
     /// @notice ADR-ENTRY §6/§7 — pin the measured per-asset tilt: the
@@ -272,6 +297,7 @@ contract GuardSafeFactory {
         if (!e.active) revert AssetNotOfferable();
         RiskLevel storage r = riskLevelOf[level_];
         if (!r.active) revert LevelNotOfferable();
+        if (e.level != level_) revert LevelMismatch(); // the band rule, enforced
         if (e.targetScaleBps == 0) revert BadParams(); // the measured scale must be pinned
 
         // the client's entry reference: the LIVE feed answer (a dead

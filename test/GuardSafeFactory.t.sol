@@ -94,7 +94,7 @@ contract GuardSafeFactoryTest is Test {
         feed = new MockFeed();
         factory = new GuardSafeFactory(address(exec), usdg, pm, quoter);
         exec.setDutyTariff(150_000); // ADR-DUTY: the door refuses an unset tariff
-        factory.setSpectrumAsset(tsla, address(feed), 3000, 60, true);
+        factory.setSpectrumAsset(tsla, address(feed), 3000, 60, true, 1);
         factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE, 48);
         exec.setGuardFactory(address(factory));
 
@@ -185,13 +185,13 @@ contract GuardSafeFactoryTest is Test {
         vm.prank(client);
         factory.createGuardSafe(tsla, 1);
 
-        (,,,, uint16 scale, uint16 yieldBps) = factory.spectrumOf(tsla);
+        (,,,,, uint16 scale, uint16 yieldBps) = factory.spectrumOf(tsla);
         assertEq(scale, 5_000, "the measured scale is pinned");
         assertEq(yieldBps, 120, "the accrued yield is pinned");
     }
 
     function test_SpectrumMeta_DefaultScaleIsLevelAsIs() public {
-        (,,,, uint16 scale,) = factory.spectrumOf(tsla);
+        (,,,,, uint16 scale,) = factory.spectrumOf(tsla);
         assertEq(scale, 10_000, "a freshly pinned asset defaults to the level as-is");
     }
 
@@ -266,6 +266,40 @@ contract GuardSafeFactoryTest is Test {
         vm.prank(client);
         vm.expectRevert(GuardSafeFactory.LevelNotOfferable.selector);
         factory.createGuardSafe(tsla, 9);
+    }
+
+    /// @dev The product rule on-chain: a level seat only on the asset's
+    ///      own admission band — "the client picks the level, the
+    ///      algorithm picks the asset" is enforced by the door.
+    function test_LevelMismatch_Refused_BothWays() public {
+        // tsla is admitted as band 1; level 2 has an active preset
+        factory.setRiskLevel(2, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE, 63);
+        vm.prank(client);
+        vm.expectRevert(GuardSafeFactory.LevelMismatch.selector);
+        factory.createGuardSafe(tsla, 2); // the asset's band is 1, not 2
+
+        // and an asset of another band does not serve level 1
+        address nvda = makeAddr("nvda");
+        factory.setSpectrumAsset(nvda, address(feed), 3000, 60, true, 3);
+        vm.prank(client);
+        vm.expectRevert(GuardSafeFactory.LevelMismatch.selector);
+        factory.createGuardSafe(nvda, 1);
+    }
+
+    /// @dev The admission list is enumerable off the chain — the entry
+    ///      rank and any agent read the offered set from the door.
+    function test_Spectrum_EnumerableOffChain() public {
+        assertEq(factory.spectrumCount(), 1, "one admitted asset");
+        assertEq(factory.spectrumList(0), tsla, "the list carries the asset");
+        (,,,, uint8 band, uint16 scale,) = factory.spectrumOf(tsla);
+        assertEq(band, 1, "the admission band is readable");
+
+        // delisting keeps the list append-only (the kill-switch is the
+        // active flag, not list surgery)
+        factory.setSpectrumAsset(tsla, address(feed), 3000, 60, false, 1);
+        assertEq(factory.spectrumCount(), 1, "append-only");
+        (bool active,,,,,,) = factory.spectrumOf(tsla);
+        assertFalse(active, "delisted");
     }
 
     function test_PausedOnboarding_Refused_ExistingUntouched() public {

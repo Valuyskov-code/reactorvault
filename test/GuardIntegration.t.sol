@@ -72,7 +72,7 @@ contract GuardIntegrationTest is Test {
         // the door (a real factory; its v4 adapter constructor is
         // call-free — the money path below swaps in the mock AMM)
         factory = new GuardSafeFactory(address(executor), address(usdg), makeAddr("pm"), makeAddr("quoter"));
-        factory.setSpectrumAsset(address(stock), feedAddr, 3000, 60, true);
+        factory.setSpectrumAsset(address(stock), feedAddr, 3000, 60, true, 1);
         factory.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, 1 hours, 900, 48);
         // the door IS the registry: the executor asks it at action time
         executor.setGuardFactory(address(factory));
