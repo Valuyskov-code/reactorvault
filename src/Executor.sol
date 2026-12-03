@@ -36,6 +36,15 @@ interface IERC20Balance {
     function balanceOf(address) external view returns (uint256);
 }
 
+/// @dev ERC-8056 (Scaled UI Amount): the pending corporate-action
+///      calendar of a stock token, readable on THIS chain — the
+///      dividend accrual window probe (ADR-ENTRY §7).
+interface IERC8056Pending {
+    function uiMultiplier() external view returns (uint256);
+    function newUIMultiplier() external view returns (uint256);
+    function effectiveAt() external view returns (uint256);
+}
+
 contract Executor is AbstractCallback {
     /// @notice Partners are replaceable by the owner; the sender guards
     ///         (brain/cashier) are immutable on purpose.
@@ -110,6 +119,11 @@ contract Executor is AbstractCallback {
     ///      breakout faded before delivery — the live price fell back
     ///      below the trigger level.
     uint8 public constant GUARD_SKIP_FADED = 6;
+    /// @dev ADR-ENTRY §7(б): a soft sell (TRIM or the 50% exit) inside
+    ///      the dividend accrual window — holding through the payout
+    ///      beats selling hours before it. The hard exit (100%) never
+    ///      waits: capital protection outranks the accrual.
+    uint8 public constant GUARD_SKIP_DIVIDEND = 8;
     /// @dev ADR-DUTY §5: the safe's duty service is stopped (the
     ///      binary invoice failed twice — stage 2); items skip until
     ///      a topped-up safe heals on the delivery retry.
@@ -378,6 +392,13 @@ contract Executor is AbstractCallback {
             // still hold at delivery; a faded breakout is a quiet skip.
             if (it.kind == GUARD_REBUY && it.bound != 0 && price < it.bound) {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_FADED);
+                continue;
+            }
+            // ADR-ENTRY §7(б): a soft sell inside the accrual window
+            // waits out the payout; the hard exit never waits.
+            if (_dividendWindowSoon(asset_) && (it.kind == GUARD_TRIM || (it.kind == GUARD_EXIT && it.param != 10_000)))
+            {
+                emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_DIVIDEND);
                 continue;
             }
             if (!_admitted(it.vault)) {
@@ -650,6 +671,25 @@ contract Executor is AbstractCallback {
         if (bal < ethLowThreshold) {
             emit ExecutorLowEth(bal, ethLowThreshold);
         }
+    }
+
+    /// @dev ERC-8056 pending-action probe: a scheduled multiplier
+    ///      change landing within 24h = an imminent accrual. A token
+    ///      without the interface (or an address without code at all),
+    ///      a non-scheduled state or a far deadline reads as "no
+    ///      window" — never blocks the guard. Low-level calls on
+    ///      purpose: the probe must be total for any asset address.
+    function _dividendWindowSoon(address asset_) private view returns (bool) {
+        (bool ok, bytes memory ret) = asset_.staticcall(abi.encodeWithSelector(IERC8056Pending.effectiveAt.selector));
+        if (!ok || ret.length < 32) return false;
+        uint256 eff = abi.decode(ret, (uint256));
+        if (eff <= block.timestamp || eff > block.timestamp + 24 hours) return false;
+        (ok, ret) = asset_.staticcall(abi.encodeWithSelector(IERC8056Pending.newUIMultiplier.selector));
+        if (!ok || ret.length < 32) return false;
+        uint256 next = abi.decode(ret, (uint256));
+        (ok, ret) = asset_.staticcall(abi.encodeWithSelector(IERC8056Pending.uiMultiplier.selector));
+        if (!ok || ret.length < 32) return false;
+        return next != abi.decode(ret, (uint256));
     }
 
     /// @dev Callback payments and automatic debt covering — AbstractPayer

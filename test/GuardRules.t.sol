@@ -10,6 +10,7 @@ import {GasVault} from "../src/GasVault.sol";
 import {OmniMockSystem} from "./mocks/OmniMockSystem.sol";
 import {MockGuardVault} from "./mocks/MockGuardVault.sol";
 import {MockFeed} from "./mocks/MockFeed.sol";
+import {MockERC8056Token} from "./mocks/MockERC8056Token.sol";
 import {IReactive} from "reactive-lib-omni/interfaces/IReactive.sol";
 import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
 
@@ -422,6 +423,63 @@ contract GuardExecutorTest is Test {
         vm.prank(proxy);
         // the wire is flat: sender first (the network substitution slot)
         executor.guardAction(rulesEngine, address(feed), asset, 77, items);
+    }
+
+    // -------------------------------------------------------------
+    // ADR-ENTRY §7(б): the dividend accrual window defers soft sells
+    // -------------------------------------------------------------
+
+    /// @dev Deploys a dividend-paying asset (a pending accrual in
+    ///      `hoursTo_` HOURS), its own admitted vault, and runs ONE
+    ///      guard item through the executor. Returns the vault for
+    ///      asserts. The EXIT bound sits ABOVE the live price so the
+    ///      only deferral source is the accrual window.
+    function _dividendGuard(uint8 kind, uint256 param, uint256 param2, uint256 bound, uint256 hoursTo_)
+        private
+        returns (MockGuardVault divVault, MockERC8056Token divAsset)
+    {
+        divAsset = new MockERC8056Token();
+        divVault = new MockGuardVault(address(divAsset), usdg);
+        door.admit(address(divVault));
+        divVault.setSwapResults(1e18, 900e6, 1e18, 900e6, 1e18, 900e6); // every method serves a real swap
+        feed.setRound(100e8, block.timestamp);
+        if (hoursTo_ != 0) {
+            divAsset.schedule(1_031_000_000_000_000_000, block.timestamp + hoursTo_ * 1 hours);
+        }
+        GuardItem[] memory items = new GuardItem[](1);
+        items[0] = GuardItem({vault: address(divVault), kind: kind, param: param, param2: param2, bound: bound});
+        vm.prank(proxy);
+        executor.guardAction(rulesEngine, address(feed), address(divAsset), 77, items);
+    }
+
+    function testDividendWindow_TrimDeferred() public {
+        (MockGuardVault v,) = _dividendGuard(TRIM, 5000, 1000, 0, 12);
+        assertEq(v.lastTrimTargetBps(), 0, "the vault was never called: the trim waits out the accrual");
+        assertEq(v.billedTotal(), 0, "a deferred sell is not billed");
+    }
+
+    function testDividendWindow_HardExitNeverWaits() public {
+        (MockGuardVault v,) = _dividendGuard(EXIT, 10_000, 0, 110e8, 12);
+        assertEq(v.lastExitFractionBps(), 10_000, "the hard exit executes inside the window");
+        assertEq(v.billedTotal(), executor.feePerActionWei(), "the served hard exit bills normally");
+    }
+
+    function testDividendWindow_MidExitDeferred() public {
+        (MockGuardVault v,) = _dividendGuard(EXIT, 5_000, 0, 110e8, 12);
+        assertEq(v.lastExitFractionBps(), 0, "the 50% exit waits out the accrual (not the bound: it is above price)");
+        assertEq(v.billedTotal(), 0, "a deferred mid exit is not billed");
+    }
+
+    function testDividendWindow_RebuyNotDeferred() public {
+        (MockGuardVault v,) = _dividendGuard(REBUY, 4000, 1000, 0, 12);
+        assertEq(v.lastRebuyTargetBps(), 4000, "entering before an accrual is a plus, never deferred");
+    }
+
+    function testDividendWindow_FarDeadlineOrNone_Executes() public {
+        (MockGuardVault vFar,) = _dividendGuard(TRIM, 5000, 1000, 0, 48); // beyond 24h
+        assertEq(vFar.lastTrimTargetBps(), 5000, "a far deadline does not defer");
+        (MockGuardVault vNone,) = _dividendGuard(TRIM, 5000, 1000, 0, 0); // nothing scheduled
+        assertEq(vNone.lastTrimTargetBps(), 5000, "no pending action does not defer");
     }
 
     function testGuardTrim_ActsAndBills() public {

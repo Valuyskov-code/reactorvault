@@ -53,6 +53,18 @@ contract GuardSafeFactory {
         address feed; // the Chainlink emitter on this chain
         uint24 fee; // the chosen v4 pool tier (hookless only)
         int24 tickSpacing;
+        /// ADR-ENTRY §6 — the measured per-asset tilt:
+        /// targetScaleBps: the level's TARGET share scales by the
+        ///   asset's measured volatility (CTA vol-targeting canon:
+        ///   wild asset = smaller share). 10_000 = the level as-is.
+        ///   Numbers come from the deployment script off the measured
+        ///   spectrum; 0 is refused at the door (an unset scale).
+        /// accruedYieldBps: the asset's actual accrued dividend yield
+        ///   (the multiplier history read off the chain, ADR-ENTRY §7)
+        ///   — the income-quality input of the entry rank. Informational
+        ///   on-chain (the rank script reads this view).
+        uint16 targetScaleBps;
+        uint16 accruedYieldBps;
     }
     mapping(address => SpectrumEntry) public spectrumOf;
     address[] public spectrumList;
@@ -104,6 +116,7 @@ contract GuardSafeFactory {
         uint256 packedOps
     );
     event SpectrumAssetSet(address indexed asset, address feed, uint24 fee, int24 tickSpacing, bool active);
+    event SpectrumMetaSet(address indexed asset, uint16 targetScaleBps, uint16 accruedYieldBps);
     event RiskLevelSet(uint8 indexed level, uint64 warnBps, uint64 midBps, uint64 hardBps);
     event OnboardingPausedSet(bool paused);
 
@@ -157,7 +170,30 @@ contract GuardSafeFactory {
         e.feed = feed_;
         e.fee = fee_;
         e.tickSpacing = tickSpacing_;
+        if (e.targetScaleBps == 0) {
+            e.targetScaleBps = 10_000; // the level as-is until the measured scale is pinned
+        }
         emit SpectrumAssetSet(asset_, feed_, fee_, tickSpacing_, active_);
+    }
+
+    /// @notice ADR-ENTRY §6/§7 — pin the measured per-asset tilt: the
+    ///         vol-target scale of the level's share (10_000 = as-is)
+    ///         and the accrued dividend yield in bps/year (the
+    ///         multiplier history read off the chain). Numbers come
+    ///         from the deployment script off the measured spectrum —
+    ///         never by hand ("на глаз" is forbidden).
+    function setSpectrumMeta(address asset_, uint16 targetScaleBps_, uint16 accruedYieldBps_)
+        external
+        onlyOwner
+        noDelegateCall
+    {
+        if (asset_ == address(0)) revert ZeroAddress();
+        if (targetScaleBps_ == 0 || targetScaleBps_ > 10_000) revert BadParams();
+        SpectrumEntry storage e = spectrumOf[asset_];
+        if (!e.active) revert BadParams();
+        e.targetScaleBps = targetScaleBps_;
+        e.accruedYieldBps = accruedYieldBps_;
+        emit SpectrumMetaSet(asset_, targetScaleBps_, accruedYieldBps_);
     }
 
     /// @notice Pin one risk level's preset.
@@ -204,11 +240,37 @@ contract GuardSafeFactory {
     ///         live feed price as YOUR entry reference, and emits the
     ///         event the reactive brain arms itself on.
     function createGuardSafe(address asset_, uint8 level_) external noDelegateCall returns (address vault) {
+        return _createGuardSafe(msg.sender, asset_, level_);
+    }
+
+    /// @notice ADR-ENTRY §9 — the project acts for the client: the same
+    ///         door, but the vault's owner is the NAMED client, not the
+    ///         caller. One client signature on the entry chain covers
+    ///         the whole flow (the relay, the basket, the guard); the
+    ///         caller here is the project's completion agent. Creating
+    ///         an empty client-owned safe is harmless by construction:
+    ///         no funds pass through the factory, the executor bills
+    ///         only served actions, and the pocket is the client's own
+    ///         deposit carved at entry.
+    function createGuardSafeFor(address client_, address asset_, uint8 level_)
+        external
+        noDelegateCall
+        returns (address vault)
+    {
+        if (client_ == address(0)) revert ZeroAddress();
+        return _createGuardSafe(client_, asset_, level_);
+    }
+
+    /// @dev The shared door: spectrum/level admission, the LIVE feed
+    ///      entry reference, the per-asset adapter, the duty pocket,
+    ///      the ADR-ENTRY §6 vol-scaled target/band, the arming event.
+    function _createGuardSafe(address client_, address asset_, uint8 level_) private returns (address vault) {
         if (onboardingPaused) revert OnboardingPaused();
         SpectrumEntry storage e = spectrumOf[asset_];
         if (!e.active) revert AssetNotOfferable();
         RiskLevel storage r = riskLevelOf[level_];
         if (!r.active) revert LevelNotOfferable();
+        if (e.targetScaleBps == 0) revert BadParams(); // the measured scale must be pinned
 
         // the client's entry reference: the LIVE feed answer (a dead
         // feed refuses onboarding — honest, no arming on stale eyes)
@@ -238,22 +300,21 @@ contract GuardSafeFactory {
         if (tariff == 0) revert DutyTariffUnset();
         uint256 pocket = tariff * r.gapMonths10 / 10 + 500_000;
 
-        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, msg.sender, pocket));
+        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, client_, pocket));
         vaultKnown[vault] = true;
 
-        uint256 packedLadder = _packLadder(r);
-        uint256 packedOps = _packOps(r);
-        emit GuardSafeCreated(msg.sender, vault, asset_, e.feed, level_, entryRef, packedLadder, packedOps);
+        // ADR-ENTRY §6: the level's share scales by the asset's
+        // measured volatility (the CTA canon — wild asset, smaller
+        // share). The band scales with it, floored at 50 bps so a
+        // small share never turns into a churn machine.
+        uint256 effTarget = uint256(r.targetBps) * e.targetScaleBps / 10_000;
+        uint256 effBand = uint256(r.bandBps) * e.targetScaleBps / 10_000;
+        if (effBand < 50) effBand = 50;
+        uint256 packedLadder =
+            uint256(r.warnBps) | (uint256(r.midBps) << 64) | (uint256(r.hardBps) << 128) | (effTarget << 192);
+        uint256 packedOps = effBand | (uint256(r.cooldown) << 64) | (uint256(r.maxStaleSec) << 128);
+        emit GuardSafeCreated(client_, vault, asset_, e.feed, level_, entryRef, packedLadder, packedOps);
         return vault;
-    }
-
-    function _packLadder(RiskLevel memory r_) private pure returns (uint256) {
-        return uint256(r_.warnBps) | (uint256(r_.midBps) << 64) | (uint256(r_.hardBps) << 128)
-            | (uint256(r_.targetBps) << 192);
-    }
-
-    function _packOps(RiskLevel memory r_) private pure returns (uint256) {
-        return uint256(r_.bandBps) | (uint256(r_.cooldown) << 64) | (uint256(r_.maxStaleSec) << 128);
     }
 
     /// @dev The per-asset exchange adapter: the pool key comes from the

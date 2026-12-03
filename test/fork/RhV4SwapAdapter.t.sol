@@ -14,6 +14,13 @@ interface IERC20Meta {
 
 /// @dev StateView slice: slot0 and liquidity prove the pinned pool is
 ///      the live one (extsload-based reads, staticcall-safe).
+/// @dev The TSLA price feed (the Chainlink aggregator behind the
+///      AnswerUpdated emitter, 8 decimals) — the live price anchor of
+///      the price-relative assertions below.
+interface IAggregatorV3Rh {
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
+}
+
 interface IStateViewRh {
     function getSlot0(bytes32 poolId)
         external
@@ -48,6 +55,7 @@ contract RhV4SwapAdapterForkTest is Test {
     address constant QUOTER = 0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94;
     address constant STATE_VIEW = 0xF3334192D15450CdD385c8B70e03f9A6bD9E673b;
     address constant TSLA = 0x322F0929c4625eD5bAd873c95208D54E1c003b2d;
+    address constant TSLA_FEED = 0x39eDf5ef54150A30d2C4F1b982FbB8f93050BC37;
     address constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
 
     /// @dev The measured pool key: fee 3000, tickSpacing 60, no hook
@@ -131,7 +139,14 @@ contract RhV4SwapAdapterForkTest is Test {
     function testForkSwapUsdgToTsla() public {
         uint256 amountIn = 380e6; // 380 USDG
         uint256 quoted = adapter.getAmountOut(USDG, TSLA, amountIn);
-        assertGt(quoted, 9e17, "380 USDG must quote ~1 TSLA");
+        // Price-relative honesty: the quote must track the LIVE feed
+        // within fee+slippage. (A hard ">= 0.9 TSLA" encoded the $395
+        // price of 26.11 and drifted with the market — the fork follows
+        // the live chain by design.)
+        (, int256 px,,,) = IAggregatorV3Rh(TSLA_FEED).latestRoundData();
+        assertGt(px, 0, "the live feed answers");
+        uint256 expected = amountIn * 1e20 / uint256(px);
+        assertApproxEqRel(quoted, expected, 2e16, "the quote tracks the live feed within fee+slippage");
         uint256 minOut = quoted * 997 / 1000;
 
         deal(USDG, vault, amountIn, true);

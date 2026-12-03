@@ -167,6 +167,91 @@ contract GuardSafeFactoryTest is Test {
         factory.createGuardSafe(tsla, 1);
     }
 
+    // -------------------------------------------------------------
+    // ADR-ENTRY §6/§9: the measured tilt and the project-acted door
+    // -------------------------------------------------------------
+
+    function test_SpectrumMeta_ScalesTargetAndBand() public {
+        factory.setSpectrumMeta(tsla, 5_000, 120); // 50% scale, 1.2% accrued yield
+
+        feed.setRound(int256(123e8), block.timestamp);
+        uint64 n = uint64(vm.getNonce(address(factory)));
+        address vaultExpected = vm.computeCreateAddress(address(factory), n + 1);
+        // the vol-scaled preset: target 5000 -> 2500, band 1000 -> 500
+        uint256 packedLadder = uint256(WARN) | (uint256(MID) << 64) | (uint256(HARD) << 128) | (uint256(2_500) << 192);
+        uint256 packedOps = uint256(500) | (uint256(COOLDOWN) << 64) | (uint256(MAX_STALE) << 128);
+        vm.expectEmit(true, true, true, true);
+        emit GuardSafeCreated(client, vaultExpected, tsla, address(feed), 1, 123e8, packedLadder, packedOps);
+        vm.prank(client);
+        factory.createGuardSafe(tsla, 1);
+
+        (,,,, uint16 scale, uint16 yieldBps) = factory.spectrumOf(tsla);
+        assertEq(scale, 5_000, "the measured scale is pinned");
+        assertEq(yieldBps, 120, "the accrued yield is pinned");
+    }
+
+    function test_SpectrumMeta_DefaultScaleIsLevelAsIs() public {
+        (,,,, uint16 scale,) = factory.spectrumOf(tsla);
+        assertEq(scale, 10_000, "a freshly pinned asset defaults to the level as-is");
+    }
+
+    function test_SpectrumMeta_Refusals() public {
+        vm.expectRevert(GuardSafeFactory.ZeroAddress.selector);
+        factory.setSpectrumMeta(address(0), 5_000, 0);
+        vm.expectRevert(GuardSafeFactory.BadParams.selector);
+        factory.setSpectrumMeta(tsla, 0, 0); // an unset scale
+        vm.expectRevert(GuardSafeFactory.BadParams.selector);
+        factory.setSpectrumMeta(tsla, 10_001, 0);
+        address junk = makeAddr("junk");
+        vm.expectRevert(GuardSafeFactory.BadParams.selector); // not in the spectrum
+        factory.setSpectrumMeta(junk, 5_000, 0);
+    }
+
+    function test_CreateGuardSafeFor_ProjectActsForClient() public {
+        address project = makeAddr("project");
+        vm.prank(project);
+        address vault = factory.createGuardSafeFor(client, tsla, 1);
+
+        assertEq(GuardVault(vault).owner(), client, "the NAMED client owns the safe, not the caller");
+        assertTrue(factory.vaultKnown(vault), "the door recorded the safe");
+    }
+
+    function test_CreateGuardSafeFor_ZeroClient_Refused() public {
+        vm.expectRevert(GuardSafeFactory.ZeroAddress.selector);
+        factory.createGuardSafeFor(address(0), tsla, 1);
+    }
+
+    function test_CreateGuardSafeFor_EventArmsTheBrainForTheClient() public {
+        engine.setGuardFactory(GUARD_CHAIN, address(factory));
+
+        address project = makeAddr("project");
+        vm.prank(project);
+        address vault = factory.createGuardSafeFor(clientB, tsla, 1);
+
+        // simulate the delivery of the onboarding event to the brain
+        vm.prank(OMNI_SYSTEM);
+        engine.react(
+            IReactive.LogRecord({
+                chainId: GUARD_CHAIN,
+                contractAddress: address(factory),
+                topic0: REAL_GUARD_SAFE_CREATED,
+                topic1: uint256(uint160(clientB)),
+                topic2: uint256(uint160(vault)),
+                topic3: uint256(uint160(tsla)),
+                data: abi.encode(address(feed), uint8(1), PRICE, _packedLadder(), _packedOps()),
+                blockNumber: 600,
+                opCode: 0,
+                blockHash: 0,
+                txHash: 0,
+                logIndex: 0
+            })
+        );
+
+        assertTrue(
+            engine.guardClientActiveOf(GUARD_CHAIN, address(feed), vault), "the brain armed the NAMED client's rule"
+        );
+    }
+
     // ------------------------------------------------------------- refusals
 
     function test_UnknownAsset_Refused() public {

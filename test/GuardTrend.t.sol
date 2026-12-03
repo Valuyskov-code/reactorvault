@@ -270,6 +270,98 @@ contract GuardTrendBrainTest is Test {
         assertEq(sys.callbackCount(), 0, "band feed alone never fires");
     }
 
+    // -------------------------------------------------------------
+    // the tape seeding (ADR-ENTRY §2): history on demand
+    // -------------------------------------------------------------
+
+    function _bar(uint256 day1_, uint256 high_, uint256 low_) internal pure returns (uint256) {
+        return (day1_ << 192) | (high_ << 96) | low_;
+    }
+
+    function _seedBars(uint256 closed_, uint256 price_) internal pure returns (uint256[] memory out) {
+        out = new uint256[](closed_ + 1);
+        for (uint256 i = 1; i <= closed_; i++) {
+            out[i - 1] = _bar(i, price_, price_);
+        }
+        out[closed_] = _bar(closed_ + 1, price_, price_); // the OPEN bar (today)
+    }
+
+    function testSeedTape_PlantsHistory_StrictWindowsLive() public {
+        _armDefault();
+        vm.warp(20 * 86400 + 43200); // today1 = 21: the open bar is TODAY
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(20, 100e8));
+
+        assertEq(engine.tapeBarsOf(GUARD_CHAIN, feed), 20, "20 closed bars planted");
+        assertEq(engine.windowMaxOf(GUARD_CHAIN, feed, 20), 100e8, "the 20-day window is live from the seed");
+        assertEq(engine.windowMaxOf(GUARD_CHAIN, feed, 30), 0, "strict N: the 30-day window still gated");
+
+        // the live event folds into the OPEN bar and the entry fires on seeded history
+        uint256 blk = _day(feed, 20, 121e8); // day1 = 21 == the open bar's day
+        assertTrue(
+            _hasRequest(_batch(feed, asset, blk, _items1(_item(vault, REBUY, FLOOR, BAND, 100e8)))),
+            "entry fires on the seeded tape without 20 live days"
+        );
+        assertEq(engine.tapeBarsOf(GUARD_CHAIN, feed), 20, "the fold does not close the bar");
+    }
+
+    function testSeedTape_LiveContinuation() public {
+        _armDefault();
+        vm.warp(20 * 86400 + 43200);
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(20, 100e8));
+
+        _day(feed, 21, 110e8); // day1 = 22: closes the open bar, opens bar 22
+        assertEq(engine.tapeBarsOf(GUARD_CHAIN, feed), 21, "the live flow continues the seeded tape");
+        assertEq(engine.windowMaxOf(GUARD_CHAIN, feed, 21), 100e8, "windows advance over the seed boundary");
+    }
+
+    function testSeedTape_RefusesReSeed() public {
+        vm.warp(20 * 86400 + 43200);
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(5, 100e8));
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(5, 100e8));
+    }
+
+    function testSeedTape_RefusesLiveTape() public {
+        _day(feed, 0, 100e8); // a live bar exists
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(5, 100e8));
+    }
+
+    function testSeedTape_SanityRefusals() public {
+        vm.warp(20 * 86400 + 43200);
+        // empty
+        uint256[] memory empty = new uint256[](0);
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, empty);
+        // non-monotonic days
+        uint256[] memory bad = new uint256[](2);
+        bad[0] = _bar(5, 100e8, 100e8);
+        bad[1] = _bar(5, 101e8, 101e8);
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, bad);
+        // high < low
+        uint256[] memory inv = new uint256[](2);
+        inv[0] = _bar(5, 90e8, 100e8);
+        inv[1] = _bar(6, 100e8, 100e8);
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, inv);
+        // future day
+        uint256[] memory fut = new uint256[](1);
+        fut[0] = _bar(22, 100e8, 100e8); // today1 = 21
+        vm.expectRevert(RulesEngine.BadGuardParams.selector);
+        engine.seedTape(GUARD_CHAIN, feed, fut);
+        // zero feed
+        vm.expectRevert(RulesEngine.ZeroAddress.selector);
+        engine.seedTape(GUARD_CHAIN, address(0), _seedBars(3, 100e8));
+    }
+
+    function testSeedTape_OnlyOwner() public {
+        vm.warp(20 * 86400 + 43200);
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(RulesEngine.NotOwner.selector);
+        engine.seedTape(GUARD_CHAIN, feed, _seedBars(3, 100e8));
+    }
+
     function testEntry_StrictN_BootstrapNoFire() public {
         _armDefault();
         _days(feed, 0, 4, 100e8); // only 5 days of tape
@@ -298,9 +390,6 @@ contract GuardTrendBrainTest is Test {
         assertEq(depth, 0);
         assertEq(roundEntry, 121e8, "round entry = the breakout price");
         assertFalse(lastWinner);
-        (bool coreWaiting, address currentVault) = engine.guardCoreOf(client);
-        assertFalse(coreWaiting);
-        assertEq(currentVault, vault, "the core tracks where the money is");
         assertEq(engine.guardHwmOf(GUARD_CHAIN, feed, vault), 121e8, "round reset: anchor from the entry");
     }
 
@@ -463,46 +552,36 @@ contract GuardTrendBrainTest is Test {
     }
 
     // -------------------------------------------------------------
-    // rotation: waiting capital follows the first breakout
+    // the basket (ADR-ENTRY §5): seats enter on their OWN breakouts
     // -------------------------------------------------------------
 
-    function testRotation_FiresRotateAndRebuy() public {
+    function testBasket_SecondSeatEntersOnOwnBreakout() public {
         address feedB = makeAddr("nvdaFeed");
         address assetB = makeAddr("nvda");
         address vaultB = makeAddr("nvdaVault");
-        engine.setGuardRule(_policy(feed, asset, vault, client, 1)); // money starts here
+        engine.setGuardRule(_policy(feed, asset, vault, client, 1));
         engine.setGuardRule(_policy(feedB, assetB, vaultB, client, 1));
 
-        (bool waiting, address currentVault) = engine.guardCoreOf(client);
-        assertTrue(waiting);
-        assertEq(currentVault, vault, "the core starts at the first armed vault");
+        (bool wA,,,,) = engine.guardRoundOf(GUARD_CHAIN, feed, vault);
+        assertTrue(wA, "seat A starts waiting (its stable buys on ITS feed's breakout)");
 
         _days(feedB, 0, 19, 100e8);
-        uint256 blk = _day(feedB, 20, 121e8); // the OTHER asset breaks out first
+        uint256 blk = _day(feedB, 20, 121e8); // the OTHER asset breaks out
 
+        // per-seat: no cross-vault carry — the B seat buys from ITS own stable
         assertTrue(
-            _hasRequest(
-                _batch(
-                    feedB,
-                    assetB,
-                    blk,
-                    _items2(
-                        _item(vault, ROTATE, uint256(uint160(vaultB)), 0, 0), // carry the stable over
-                        _item(vaultB, REBUY, FLOOR, BAND, 100e8) // and enter at the floor share
-                    )
-                )
-            ),
-            "rotation: ROTATE + REBUY ride one batch"
+            _hasRequest(_batch(feedB, assetB, blk, _items1(_item(vaultB, REBUY, FLOOR, BAND, 100e8)))),
+            "basket: the B seat enters on its own breakout, no ROTATE"
         );
-        (, address afterVault) = engine.guardCoreOf(client);
-        assertEq(afterVault, vaultB, "the core follows the money");
-        (bool w2,, uint8 depth2, uint256 roundEntry2,) = engine.guardRoundOf(GUARD_CHAIN, feedB, vaultB);
-        assertFalse(w2);
-        assertEq(depth2, 0);
-        assertEq(roundEntry2, 121e8, "the new round anchors at the breakout");
+        (bool wB,, uint8 depth, uint256 roundEntry,) = engine.guardRoundOf(GUARD_CHAIN, feedB, vaultB);
+        assertFalse(wB, "seat B is in a round");
+        assertEq(depth, 0);
+        assertEq(roundEntry, 121e8, "the B round anchors at the breakout");
+        (bool wA2,,,,) = engine.guardRoundOf(GUARD_CHAIN, feed, vault);
+        assertTrue(wA2, "seat A keeps waiting: its feed has not broken out");
     }
 
-    function testRotation_PositionedClientStaysPut() public {
+    function testBasket_SeatsAreIndependent() public {
         address feedB = makeAddr("nvdaFeed");
         address assetB = makeAddr("nvda");
         address vaultB = makeAddr("nvdaVault");
@@ -510,51 +589,39 @@ contract GuardTrendBrainTest is Test {
         engine.setGuardRule(_policy(feedB, assetB, vaultB, client, 1));
 
         _days(feed, 0, 19, 100e8);
-        _day(feed, 20, 121e8); // entry on the home asset
-        (bool waiting,) = engine.guardCoreOf(client);
-        assertFalse(waiting);
+        _day(feed, 20, 121e8); // seat A enters
 
         _days(feedB, 21, 40, 100e8);
-        uint256 before = sys.callbackCount();
-        _day(feedB, 41, 121e8); // the other asset breaks out — a positioned client stays
-        assertEq(sys.callbackCount(), before, "no rotation while in position");
+        uint256 blk = _day(feedB, 41, 121e8); // seat B breaks out too — A being positioned does NOT gate B
+        assertTrue(
+            _hasRequest(_batch(feedB, assetB, blk, _items1(_item(vaultB, REBUY, FLOOR, BAND, 100e8)))),
+            "the basket: each seat enters on its own signal"
+        );
     }
 
-    function testRotation_TwoClients_Chunked() public {
+    function testBasket_TwoClients_Chunked() public {
         address feedB = makeAddr("nvdaFeed");
         address assetB = makeAddr("nvda");
-        address vaultA1 = makeAddr("a1");
         address vaultB1 = makeAddr("b1");
-        address vaultA2 = makeAddr("a2");
         address vaultB2 = makeAddr("b2");
         address client2 = makeAddr("client2");
-        engine.setGuardRule(_policy(feed, asset, vaultA1, client, 1));
         engine.setGuardRule(_policy(feedB, assetB, vaultB1, client, 1));
-        engine.setGuardRule(_policy(feed, asset, vaultA2, client2, 1));
         engine.setGuardRule(_policy(feedB, assetB, vaultB2, client2, 1));
 
         _days(feedB, 0, 19, 100e8);
         uint256 before = sys.callbackCount();
         uint256 blk = _day(feedB, 20, 121e8);
-        assertEq(sys.callbackCount() - before, 2, "4 items = 2 chunked orders (max 3 per order)");
+        assertEq(sys.callbackCount() - before, 1, "2 items = 1 order (max 3 per order)");
         assertTrue(
             _hasRequest(
                 _batch(
                     feedB,
                     assetB,
                     blk,
-                    _items3(
-                        _item(vaultA1, ROTATE, uint256(uint160(vaultB1)), 0, 0),
-                        _item(vaultB1, REBUY, FLOOR, BAND, 100e8),
-                        _item(vaultA2, ROTATE, uint256(uint160(vaultB2)), 0, 0)
-                    )
+                    _items2(_item(vaultB1, REBUY, FLOOR, BAND, 100e8), _item(vaultB2, REBUY, FLOOR, BAND, 100e8))
                 )
             ),
-            "chunk 1: rotate+rebuy+rotate"
-        );
-        assertTrue(
-            _hasRequest(_batch(feedB, assetB, blk, _items1(_item(vaultB2, REBUY, FLOOR, BAND, 100e8)))),
-            "chunk 2: the last rebuy"
+            "both clients' B seats ride one chunk"
         );
     }
 

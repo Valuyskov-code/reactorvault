@@ -160,19 +160,14 @@ contract RulesEngine is AbstractReactive {
         uint8 exitDepth; // channel depth this round: 0, 1 fast, 2 N, 3 2N
         uint256 roundEntry; // the breakout price of the current round
         bool lastWinner; // the last closed round was profitable
+        /// ADR-ENTRY §5 (the basket): waiting is PER RULE — each seat
+        /// (one vault = one asset slice) waits in its own stable and
+        /// re-enters on its own feed's breakout. The client-level
+        /// single-vault core is gone: a client holds N seats.
+        bool waiting;
         /// ADR-DUTY §4: the billing calendar anchor — the invoice month
         /// counts from the arming; the cron patrol re-fires it monthly.
         uint64 lastDutyAt;
-    }
-
-    /// @notice CLIENT-level core (ADR-TREND-CORE §5): where the
-    ///         capital is and whether it waits in stable. The round
-    ///         state lives on the (feed, vault) record of the CURRENT
-    ///         vault; the core survives rotations.
-    struct GuardCore {
-        bool started;
-        bool waiting; // the client's capital sits in stable
-        address currentVault; // the vault holding the capital
     }
 
     /// @notice The per-feed daily tape (ADR-TREND-CORE §2): event-built
@@ -196,7 +191,6 @@ contract RulesEngine is AbstractReactive {
     bytes32[] public guardFeedList;
     mapping(bytes32 => GuardClient) internal guardClients;
     mapping(bytes32 => GuardTape) internal tapes;
-    mapping(address => GuardCore) internal guardCores;
 
     /// @dev Origin chain → the guard safe factory whose onboarding
     ///      events arm client rules (reactive self-service).
@@ -213,6 +207,7 @@ contract RulesEngine is AbstractReactive {
         uint8 indexed kind, address indexed feed, uint256 chainId, uint256 price, uint256 bound, uint8 step, uint8 depth
     );
     event BandFeedsSet(uint256 indexed chainId, uint256 count);
+    event TapeSeeded(uint256 indexed chainId, address indexed feed, uint64 bars);
     event GuardStale(address indexed feed, uint256 lastUpdateTs, uint256 age);
     event Unsubscribed(uint256 chainId, address indexed origin, uint256 topic0);
     event GuardFeedUnsubscribed(uint256 indexed chainId, address indexed feed);
@@ -333,6 +328,46 @@ contract RulesEngine is AbstractReactive {
         emit BandFeedsSet(chainId_, feeds_.length);
     }
 
+    /// @notice ADR-ENTRY §2 — the tape seeding: history on demand from
+    ///         the chain. The reactive network never re-delivers the
+    ///         past, but the feed's own round history lives on the
+    ///         origin chain; the operator folds it into daily bars and
+    ///         plants them here. One-time per feed (a live tape refuses
+    ///         — re-seeding would double bars); the bars ride the SAME
+    ///         closing path as live events, so windows are identical.
+    ///         Each word: (day+1) << 192 | high << 96 | low, strictly
+    ///         increasing days, the LAST bar stays OPEN (live events
+    ///         fold into it). ≤127 bars.
+    function seedTape(uint256 chainId_, address feed_, uint256[] calldata bars_) external onlyOwner noDelegateCall {
+        if (!initialized) revert NotInitialized();
+        if (feed_ == address(0)) revert ZeroAddress();
+        uint256 n = bars_.length;
+        if (n == 0 || n > 127) revert BadGuardParams();
+        GuardTape storage t = tapes[guardKey(chainId_, feed_)];
+        if (t.count != 0 || t.lastDay != 0) revert BadGuardParams(); // live or seeded already
+        uint256 prevDay1;
+        uint256 today1 = block.timestamp / 86400 + 1;
+        for (uint256 i = 0; i < n; i++) {
+            uint256 w = bars_[i];
+            uint256 day1 = w >> 192;
+            uint256 high = (w >> 96) & SLOT_MASK96;
+            uint256 low = w & SLOT_MASK96;
+            // sanity: real days, real prices, one bar per day, no future
+            if (day1 == 0 || day1 > today1 || (i > 0 && day1 <= prevDay1)) revert BadGuardParams();
+            if (low == 0 || high < low) revert BadGuardParams();
+            prevDay1 = day1;
+            // write the OPEN bar, then close it through the live path —
+            // the last word stays open for the live events to fold into
+            t.bars[t.count % 128] = w;
+            t.lastDay = uint64(day1);
+            if (i < n - 1) {
+                _advanceWindows(t, t.count, high, low);
+                t.count += 1;
+            }
+        }
+        emit TapeSeeded(chainId_, feed_, uint64(t.count));
+    }
+
     /// @dev The shared arming path (operator and reactive onboarding).
     ///      Feed record + one-time subscription; client record keyed by
     ///      (feed, vault); the client list grows on NEW vaults only.
@@ -393,18 +428,9 @@ contract RulesEngine is AbstractReactive {
         c.exitDepth = 0;
         c.roundEntry = 0;
         c.lastWinner = false;
+        c.waiting = true; // ADR-ENTRY §5: the seat starts waiting (its stable buys on breakout)
         c.lastDutyAt = uint64(block.timestamp); // ADR-DUTY: a month from arming
 
-        GuardCore storage core = guardCores[p_.client];
-        if (!core.started) {
-            core.started = true;
-            core.waiting = true;
-            core.currentVault = p_.vault;
-        } else if (reSet) {
-            // the operator's divergence hatch: re-arm = re-sync the core
-            core.waiting = true;
-            core.currentVault = p_.vault;
-        }
         emit GuardClientSet(ckey, p_.chainId, p_.feed, p_.vault, p_.asset, p_.entryRef);
     }
 
@@ -516,15 +542,7 @@ contract RulesEngine is AbstractReactive {
     {
         bytes32 ckey = clientKey(guardKey(chainId_, feed_), vault_);
         GuardClient storage c = guardClients[ckey];
-        GuardCore storage core = guardCores[c.client];
-        return (core.waiting, c.stepIndex, c.exitDepth, c.roundEntry, c.lastWinner);
-    }
-
-    /// @notice The client-level core: whether the capital waits in
-    ///         stable and which vault holds it.
-    function guardCoreOf(address client_) external view returns (bool waiting, address currentVault) {
-        GuardCore storage core = guardCores[client_];
-        return (core.waiting, core.currentVault);
+        return (c.waiting, c.stepIndex, c.exitDepth, c.roundEntry, c.lastWinner);
     }
 
     /// @notice The duty calendar anchor of one client rule (ADR-DUTY
@@ -824,16 +842,16 @@ contract RulesEngine is AbstractReactive {
         return GuardItem({vault: c.vault, kind: kind, param: param, param2: param2, bound: bound});
     }
 
-    /// @dev The round is over (full exit): capital back to waiting; the
+    /// @dev The round is over (full exit): this SEAT's capital back to
+    ///      waiting (ADR-ENTRY §5 — per-rule waiting, the basket); the
     ///      winner flag feeds the level-1 skip-after-winner gate. An
     ///      unknown round entry (a legacy asset holder that never
     ///      entered via breakout) never sets the skip.
     function _endRound(GuardClient storage c, uint256 price) private {
-        GuardCore storage core = guardCores[c.client];
-        if (!core.started || core.waiting) {
+        if (!c.active || c.waiting) {
             return; // no round to end (or already waiting)
         }
-        core.waiting = true;
+        c.waiting = true;
         c.exitDepth = 3;
         c.stepIndex = 0;
         c.lastWinner = c.roundEntry != 0 && price > c.roundEntry;
@@ -1079,15 +1097,14 @@ contract RulesEngine is AbstractReactive {
         GuardItem[] memory fired,
         uint256 k
     ) private returns (uint256) {
-        GuardCore storage core = guardCores[c.client];
-        if (!core.started) {
-            return k; // safety: an armed record always has a core
+        if (!c.active) {
+            return k; // safety: the evaluate loop only hands armed records
         }
-        if (core.waiting) {
+        if (c.waiting) {
             return _trendEntry(c, t, price, chainId_, feed_, fired, k);
         }
         k = _trendWeakness(c, t, price, chainId_, feed_, fired, k);
-        if (c.exitDepth != 0 || c.vault != core.currentVault) {
+        if (c.exitDepth != 0) {
             return k; // a channel exit is terminal for the round; the
             // money must be HERE to pyramid
         }
@@ -1154,7 +1171,6 @@ contract RulesEngine is AbstractReactive {
         GuardItem[] memory fired,
         uint256 k
     ) private returns (uint256) {
-        GuardCore storage core = guardCores[c.client];
         uint256 wIdx = _levelEntryIdx(c.level);
         if (c.lastWinner && c.level == 1) {
             wIdx = _levelFullIdx(c.level); // skip-after-winner: the 2N window
@@ -1166,24 +1182,23 @@ contract RulesEngine is AbstractReactive {
             return k;
         }
         uint256 wMax = _winMax(t, wIdx);
-        if (core.currentVault != address(0) && core.currentVault != c.vault) {
-            // the carry: the waiting capital lives in another safe
-            fired[k] = _guardItem(core.currentVault, GUARD_ROTATE, uint256(uint160(c.vault)), 0, 0);
-            k += 1;
-        }
+        // ADR-ENTRY §5: the seat re-enters its OWN vault — the waiting
+        // stable lives there (per-rule waiting). The cross-vault carry
+        // (GUARD_ROTATE) is now an operator's tool (rotateStableTo +
+        // the factory's createGuardSafeFor), not a brain order: the
+        // basket redeploys seats deliberately, not reactively [revisit].
         fired[k] = _guardItem(c.vault, GUARD_REBUY, c.targetBps - c.bandBps, c.bandBps, wMax);
         k += 1;
-        _startRound(c, core, price);
+        _startRound(c, price);
         emit TrendFired(GUARD_REBUY, feed_, chainId_, price, wMax, 1, 0);
         return k;
     }
 
-    /// @dev The round starts at the breakout (§3): the anchor, rungs,
-    ///      ladders and the core reset from the breakout price. Own
-    ///      frame: eight sequential resets would blow the caller.
-    function _startRound(GuardClient storage c, GuardCore storage core, uint256 price) private {
-        core.waiting = false;
-        core.currentVault = c.vault;
+    /// @dev The round starts at the breakout (§3): the anchor, rungs and
+    ///      ladders reset from the breakout price. Own frame: eight
+    ///      sequential resets would blow the caller.
+    function _startRound(GuardClient storage c, uint256 price) private {
+        c.waiting = false;
         c.roundEntry = price;
         c.stepIndex = 1;
         c.exitDepth = 0;
