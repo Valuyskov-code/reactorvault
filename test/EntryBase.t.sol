@@ -85,11 +85,13 @@ contract MockSpokePool {
     }
 }
 
-/// @dev The one-signature entry (ADR-ENTRY, the Across seam): the fee
-///      before conversion, the net deposited with the typed on-chain
-///      order in the same tx, the recipient ALWAYS the signer, the P5
-///      invariant (balance == fees, never principal), the $10 floor,
-///      the 5% fee ceiling and the 1% slippage floor.
+/// @dev The one-signature entry (ADR-ENTRY, the Across seam): the FLAT
+///      fee (the registry 24.11: fixes only, zero percent — a percent
+///      breaks at scale) before conversion, the net deposited with the
+///      typed on-chain order in the same tx, the recipient ALWAYS the
+///      signer, the P5 invariant (balance == fees, never principal),
+///      the $10 floor, the $1 fee ceiling, the 2% small-deposit clip
+///      and the 1% slippage floor.
 contract EntryBaseTest is Test {
     MockPermitUsdc usdc;
     MockSpokePool spoke;
@@ -104,10 +106,10 @@ contract EntryBaseTest is Test {
         usdc = new MockPermitUsdc();
         spoke = new MockSpokePool(usdc);
         vm.prank(owner);
-        entry = new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 100); // 1% entry fee
+        entry = new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 0); // the door is FREE (registry default)
     }
 
-    /// @dev a valid floor (≥ 99% of the net after the 1% fee)
+    /// @dev a valid floor (≥ 99% of the net)
     function _minOut(uint256 amount) internal pure returns (uint256) {
         return amount * 9900 / 10_000;
     }
@@ -117,10 +119,22 @@ contract EntryBaseTest is Test {
         entry.enter(level, amount, _minOut(amount), block.timestamp + 1 hours, 27, bytes32(0), bytes32(0));
     }
 
-    function test_Enter_FeeBeforeConversion_NetDepositedAsTypedOrder() public {
+    function test_Enter_ZeroFeeDefault_TheWholeAmountRides() public {
         usdc.mint(client, 100e6);
         vm.expectEmit(true, true, false, true);
-        emit EntryBase.EntryOrdered(client, 2, 99e6, 1e6, _minOut(100e6));
+        emit EntryBase.EntryOrdered(client, 2, 100e6, 0, _minOut(100e6));
+        _enter(client, 2, 100e6);
+
+        assertEq(spoke.calls(), 1, "one typed order");
+        assertEq(spoke.lastInputAmount(), 100e6, "the WHOLE amount rides - the door is free");
+        assertEq(entry.feesCollected(), 0);
+        assertEq(usdc.balanceOf(address(entry)), 0, "P5: nothing ever rests here");
+    }
+
+    function test_Enter_FlatFeeBeforeConversion_NetDepositedAsTypedOrder() public {
+        vm.prank(owner);
+        entry.setFeeFlat(5e5); // $0.50 — "one action's worth"
+        usdc.mint(client, 100e6);
         _enter(client, 2, 100e6);
 
         assertEq(spoke.calls(), 1, "one typed order");
@@ -128,13 +142,23 @@ contract EntryBaseTest is Test {
         assertEq(spoke.lastRecipient(), client, "recipient = the signer, never reroutable");
         assertEq(spoke.lastInputToken(), address(usdc));
         assertEq(spoke.lastOutputToken(), USDG, "the output token is pinned");
-        assertEq(spoke.lastInputAmount(), 99e6, "the NET amount is deposited");
+        assertEq(spoke.lastInputAmount(), 995e5, "the NET amount is deposited (the $0.50 flat fee carved)");
         assertEq(spoke.lastOutputAmount(), _minOut(100e6), "the client's floor rides the order");
         assertEq(spoke.lastDestinationChainId(), DEST_CHAIN, "the destination chain is pinned");
         assertEq(usdc.balanceOf(client), 0, "the client spent exactly the amount");
-        assertEq(usdc.balanceOf(address(spoke)), 99e6, "the spoke escrow holds the net");
-        assertEq(entry.feesCollected(), 1e6, "the fee is collected");
+        assertEq(usdc.balanceOf(address(spoke)), 995e5, "the spoke escrow holds the net");
+        assertEq(entry.feesCollected(), 5e5, "the fee is collected");
         assertEq(usdc.balanceOf(address(entry)), entry.feesCollected(), "P5: the balance IS the fees, never principal");
+    }
+
+    function test_Enter_SmallDeposit_TheFeeClipsToTwoPercent() public {
+        vm.prank(owner);
+        entry.setFeeFlat(1e6); // $1 — the ceiling itself
+        usdc.mint(client, 10e6); // the $10 minimum
+        _enter(client, 1, 10e6);
+        // 2% of $10 = $0.20 — the flat $1 is clipped, the minimum stays meaningful
+        assertEq(entry.feesCollected(), 2e5, "the fee is clipped to 2% of the contribution");
+        assertEq(spoke.lastInputAmount(), 98e5, "the net rides after the clipped fee");
     }
 
     function test_Enter_MinOutFloor_BlocksARobbedQuote() public {
@@ -156,7 +180,7 @@ contract EntryBaseTest is Test {
     function test_Enter_TheSpokeRefuses_WholeTxReverts() public {
         RevertingSpoke bad = new RevertingSpoke();
         vm.prank(owner);
-        EntryBase e2 = new EntryBase(address(usdc), address(bad), USDG, DEST_CHAIN, 100);
+        EntryBase e2 = new EntryBase(address(usdc), address(bad), USDG, DEST_CHAIN, 0);
         usdc.mint(client, 100e6);
         vm.prank(client);
         vm.expectRevert("spoke down");
@@ -164,28 +188,30 @@ contract EntryBaseTest is Test {
         assertEq(usdc.balanceOf(client), 100e6, "the pull rolled back with the tx");
     }
 
-    function test_FeeCeiling_FivePercent() public {
+    function test_FeeFlatCeiling_OneDollar() public {
         vm.prank(owner);
         vm.expectRevert(EntryBase.BadFee.selector);
-        entry.setFeeBps(501);
+        entry.setFeeFlat(1e6 + 1);
         vm.prank(owner);
-        entry.setFeeBps(500); // the ceiling itself is allowed
-        assertEq(entry.feeBps(), 500);
+        entry.setFeeFlat(1e6); // the ceiling itself is allowed
+        assertEq(entry.feeFlat(), 1e6);
         vm.prank(makeAddr("stranger"));
         vm.expectRevert(EntryBase.BadFee.selector); // constructor cap too
-        new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 501);
+        new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 1e6 + 1);
     }
 
     function test_Constructor_ZeroGuards() public {
         vm.prank(owner);
         vm.expectRevert(EntryBase.ZeroAddress.selector);
-        new EntryBase(address(usdc), address(spoke), address(0), DEST_CHAIN, 100);
+        new EntryBase(address(usdc), address(spoke), address(0), DEST_CHAIN, 0);
         vm.prank(owner);
         vm.expectRevert(EntryBase.ZeroAddress.selector);
-        new EntryBase(address(usdc), address(spoke), USDG, 0, 100);
+        new EntryBase(address(usdc), address(spoke), USDG, 0, 0);
     }
 
     function test_WithdrawFees_OwnerOnly() public {
+        vm.prank(owner);
+        entry.setFeeFlat(5e5);
         usdc.mint(client, 100e6);
         _enter(client, 1, 100e6);
 
@@ -195,18 +221,9 @@ contract EntryBaseTest is Test {
 
         vm.prank(owner);
         entry.withdrawFees(owner);
-        assertEq(usdc.balanceOf(owner), 1e6, "the fees reached the treasury");
+        assertEq(usdc.balanceOf(owner), 5e5, "the fees reached the treasury");
         assertEq(entry.feesCollected(), 0);
         assertEq(usdc.balanceOf(address(entry)), 0, "P5 holds after the sweep");
-    }
-
-    function test_ZeroFeePath() public {
-        vm.prank(owner);
-        entry.setFeeBps(0);
-        usdc.mint(client, 100e6);
-        _enter(client, 1, 100e6);
-        assertEq(spoke.lastInputAmount(), 100e6, "the whole amount rides when the fee is zero");
-        assertEq(entry.feesCollected(), 0);
     }
 }
 

@@ -89,9 +89,9 @@
 #                                         label "Across Protocol:
 #                                         Base Spoke Pool Proxy"
 #                                         (verified, $40B+ protocol)
-#   entry fee 100 bps (cap 500 in code)   — the service price of the
-#                                         lane; ADR-ENTRY "плата до
-#                                         конвертации", гейт-цифра
+#   entry fee 0 (flat, registry     — ADR-GAS §5: fixes only, zero
+#   lever: ≤$1 and ≤2% in code)       percent of the contribution; the
+#                                        one-line lever capped in code)
 #   fill deadline offset 7200 s           — the live quote 03.12
 #                                         (fillDeadline − quoteTs)
 #   minOut floor 99% of the net           — the measured route cost
@@ -129,7 +129,7 @@ USDG=0x5fc5360d0400a0fd4f2af552add042d716f1d168
 # ---- Base (8453), the entry lane ----
 USDC_BASE=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 # native USDC
 SPOKE_BASE=0x09aea4b2242abC8bb4BB78D537A67a245A7bEC64 # the Across Spoke Pool (the live quote target 03.12)
-ENTRY_FEE=${MAIN_ENTRY_FEE:-100}                   # 1% (ceiling 5% is in the code)
+ENTRY_FEE=${MAIN_ENTRY_FEE:-0}                      # 0 = the free door (the registry default; flat lever: ≤$1, ≤2% in code)
 
 # ---- calibration ----
 FEE_PER_ACTION=${MAIN_FEE_PER_ACTION:-500000}     # 0.5 USDG per served action
@@ -371,8 +371,8 @@ echo "== [5c] Base 8453: the one-signature entry lane (EntryBase, the Across sea
 ENTRY=$(depB EntryBase "$USDC_BASE $SPOKE_BASE $USDG 4663 $ENTRY_FEE"); [ "$ENTRY" != "0xdry" ] && [ -n "$ENTRY" ] || { [ "$RUN_LIVE" = 1 ] && { echo "❌ EntryBase deploy failed (the family stands — retry the lane after a Base top-up)"; }; }
 echo "  ✅ entry lane = $ENTRY (usdc in, the typed Across order out, recipient = the signer only)"
 if [ "$RUN_LIVE" = 1 ] && [ -n "$ENTRY" ] && [ "$ENTRY" != "0xdry" ]; then
-  echo "  entry.feeBps() (expect $ENTRY_FEE):"
-  cast call "$ENTRY" 'feeBps()(uint256)' --rpc-url "$RPC_BASE"
+  echo "  entry.feeFlat() (expect $ENTRY_FEE):"
+  cast call "$ENTRY" 'feeFlat()(uint256)' --rpc-url "$RPC_BASE"
   echo "  entry.spoke() (expect $SPOKE_BASE):"
   cast call "$ENTRY" 'spoke()(address)' --rpc-url "$RPC_BASE"
   echo "  entry.destinationChainId() (expect 4663):"
@@ -426,7 +426,7 @@ for e in [
     entry_row("GasVault", "chassis fund", 4663, fund,
               "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees).", "treasury()"),
     entry_row("EntryBase", "the one-signature entry", 8453, entry,
-              "The client's USDC permit pulls, the fee carves, the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 — never reroutable, principal never rests here (P5).", "feeBps()"),
+              "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 — never reroutable, principal never rests here (P5).", "feeFlat()"),
 ]:
     if e["address"] not in have:
         d["contracts"].append(e)

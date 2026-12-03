@@ -61,11 +61,19 @@ interface IERC20PermitUsdc {
 ///
 ///      The KYC line (the registry): production-grade gating is out of
 ///      scope for the hackathon window; the contract enforces the
-///      product constants only — the $10 minimum, the 5% fee cap and
-///      the 1% slippage floor.
+///      product constants only — the $10 minimum, the $1 flat-fee
+///      ceiling and the 1% slippage floor.
 contract EntryBase {
-    /// @notice The entry fee ceiling: 5% — an owner can never set more.
-    uint256 public constant FEE_CAP_BPS = 500;
+    /// @notice The flat entry-fee ceiling: $1 — an owner can never set
+    ///         more, whatever the deposit size (the registry 24.11,
+    ///         ADR-GAS §5: fixes only, zero percent of the contribution;
+    ///         a percent breaks at scale — $1 000 on $100 000).
+    uint256 public constant FEE_FLAT_CAP = 1e6;
+    /// @notice The small-deposit clip: the fee can never exceed 2% of
+    ///         the contribution — the $10 minimum stays meaningful
+    ///         (the chassis formula "минимальный депозит = плата/2%",
+    ///         ADR-GAS §7).
+    uint256 public constant FEE_SHARE_CAP = 2; // percent
     /// @notice The minimum contribution: $10 (the product constant).
     uint256 public constant ENTRY_MIN = 10e6;
     /// @notice The fill deadline offset: 2 hours (the live Across quote
@@ -86,15 +94,16 @@ contract EntryBase {
     /// @notice The destination chain id (4663) — pinned.
     uint256 public immutable destinationChainId;
 
-    /// @notice The entry fee, in bps of the contribution, taken before
-    ///         conversion. Registry: "плата до конвертации".
-    uint256 public feeBps;
+    /// @notice The flat entry fee, in USDC units (0 = the door is free,
+    ///         the registry default), taken before conversion. Registry:
+    ///         "плата до конвертации"; "изменение — одной строкой".
+    uint256 public feeFlat;
     /// @notice Fees collected, not yet withdrawn — the P5 invariant:
     ///         usdc.balanceOf(this) == feesCollected, always.
     uint256 public feesCollected;
 
     event EntryOrdered(address indexed client, uint8 indexed level, uint256 amountNet, uint256 fee, uint256 minOut);
-    event FeeBpsSet(uint256 oldBps, uint256 newBps);
+    event FeeFlatSet(uint256 oldFee, uint256 newFee);
     event FeesWithdrawn(address indexed to, uint256 amount);
 
     error NotOwner();
@@ -108,22 +117,22 @@ contract EntryBase {
         _;
     }
 
-    constructor(address usdc_, address spoke_, address usdg_, uint256 destinationChainId_, uint256 feeBps_) {
+    constructor(address usdc_, address spoke_, address usdg_, uint256 destinationChainId_, uint256 feeFlat_) {
         if (usdc_ == address(0) || spoke_ == address(0) || usdg_ == address(0)) revert ZeroAddress();
         if (destinationChainId_ == 0) revert ZeroAddress();
-        if (feeBps_ > FEE_CAP_BPS) revert BadFee();
+        if (feeFlat_ > FEE_FLAT_CAP) revert BadFee();
         owner = msg.sender;
         usdc = IERC20PermitUsdc(usdc_);
         spoke = IAcrossSpoke(spoke_);
         usdg = usdg_;
         destinationChainId = destinationChainId_;
-        feeBps = feeBps_;
+        feeFlat = feeFlat_;
     }
 
-    function setFeeBps(uint256 feeBps_) external onlyOwner {
-        if (feeBps_ > FEE_CAP_BPS) revert BadFee();
-        emit FeeBpsSet(feeBps, feeBps_);
-        feeBps = feeBps_;
+    function setFeeFlat(uint256 feeFlat_) external onlyOwner {
+        if (feeFlat_ > FEE_FLAT_CAP) revert BadFee();
+        emit FeeFlatSet(feeFlat, feeFlat_);
+        feeFlat = feeFlat_;
     }
 
     /// @notice The one-signature entry: the client's signed permit
@@ -141,7 +150,10 @@ contract EntryBase {
         address client = msg.sender;
         usdc.permit(client, address(this), amount_, deadline_, v_, r_, s_);
         usdc.transferFrom(client, address(this), amount_);
-        uint256 fee = amount_ * feeBps / 10_000;
+        // the flat fee, clipped by the small-deposit guard: never more
+        // than $1, never more than 2% of the contribution
+        uint256 fee = feeFlat;
+        if (fee * 100 > amount_ * FEE_SHARE_CAP) fee = amount_ * FEE_SHARE_CAP / 100;
         feesCollected += fee;
         uint256 net = amount_ - fee;
         if (minOut_ * 10_000 < net * MIN_OUT_FLOOR_BPS) revert BadMinOut();
