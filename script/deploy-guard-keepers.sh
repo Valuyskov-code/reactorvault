@@ -18,12 +18,18 @@
 #      receiver/watcher policies ZEROED (INCIDENTS #11: the depot's own
 #      SYSTEM reserves are a dead pocket — it is a plain contract);
 #      burnRate calibrated to the measured family burn;
-#   5. funding: depot 12 REACT (its balance — withdraw() owner exit
+#   5. funding: depot 10.2 REACT (its balance — withdraw() owner exit
 #      exists), dog bootstrap 0.3 REACT reserves (its react() burn).
+#      03.12 fixes vs the #4 recipe (premortem keeper5, budget facts
+#      only — no rule changes): 12 → 10.2 (A@1597 holds 11.79 REACT,
+#      the pair deploy + wiring gas ≈ 0.5-0.8 REACT at basefee 100
+#      gwei must fit in the same wallet); multi-arg casts unquoted
+#      (incident #20 canon — the quoted form fails "encode length
+#      mismatch", re-verified by the rehearsal decode).
 #
 # BURN BUDGET (SCSVS G1.9 — refill per period, measured):
 #   brain ~2.3/day (patrol 1.77 + TSLA feed ~0.5) + dog ~0.2/day =>
-#   12 REACT on the depot ≈ 5 days; HorizonAlert cries at ≤7 days,
+#   10.2 REACT on the depot ≈ 3.9 days; HorizonAlert cries at ≤7 days,
 #   the sensor re-checks every 30 min.
 #
 # Environment: DEPLOYER_PRIVATE_KEY; .env (MAIN_RULES).
@@ -68,15 +74,15 @@ mustBe "$F" "$FUND" "depot"
 
 echo "== [3] wires"
 sendM "$DOG" 'init()'
-sendM "$FUND" 'addWard(address,uint256,uint256)' "$BRAIN 3000000000000000000 2000000000000000000"
-sendM "$FUND" 'addWard(address,uint256,uint256)' "$DOG 300000000000000000 200000000000000000"
+sendM "$FUND" 'addWard(address,uint256,uint256)' "$BRAIN" 3000000000000000000 2000000000000000000
+sendM "$FUND" 'addWard(address,uint256,uint256)' "$DOG" 300000000000000000 200000000000000000
 sendM "$FUND" 'setWatcherPolicy(uint256,uint256,uint256)' 0 0 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 sendM "$FUND" 'setReservePolicy(uint256,uint256)' 0 0
 sendM "$FUND" 'setBurnRate(uint256)' 2600000000000000000
 
 echo "== [4] funding (small amounts first — the vendor canon + SCSVS G1.9)"
 sendM "$OMNI" 'depositTo(address)' "$DOG" --value 0.3ether
-sendM "$FUND" --value 12ether
+sendM "$FUND" --value 10.2ether
 
 echo "== [5] positive checks (getters, never deploy strings)"
 echo "  depot.dogContract() (expect $DOG):"
