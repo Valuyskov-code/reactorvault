@@ -10,9 +10,12 @@
 #   4. executor proxy debt > 0 (delivery pause)                   RED
 #   5. the demo basket vaults hold assets (after the capital circle)
 #   6. the tapes' latest bar is fresh (the seeding + live folding)
+#   7. the keep-alive pair (#5, 03.12): dog reserves/debt, depot
+#      balance/horizon, the depot fed count (the patrol heartbeat)
 #
 # The #4-era dog/depot checks are retired with family #4 (decommissioned
-# 03.12: unsubscriptions; the depot was recovered to the deployer).
+# 03.12: unsubscriptions; the depot was recovered to the deployer; the
+# #4 dog paused 03.12 evening — reverts stopped).
 set -uo pipefail
 export PATH="$PATH:${HOME:-/root}/.foundry/bin"
 cd "$(dirname "$0")/.."
@@ -25,6 +28,8 @@ BRAIN=${MAIN_RULES:?MAIN_RULES}
 EXEC=${MAIN_EXECUTOR:?MAIN_EXECUTOR}
 FACTORY=${MAIN_FACTORY:?MAIN_FACTORY}
 ENTRY=${MAIN_ENTRY:-}
+DOG=${MAIN_DOG:-}
+FUND=${MAIN_FUND:-}
 # the demo basket of client-1 (the circle 03.12): AAPL + SPY seats
 C1_VAULT=0xc2e6421db984690e0e821e29537d91cb01190969
 C1_VAULT2=0x7eea981adeee84269be1a39cbb9abe81d3c4147d
@@ -61,6 +66,21 @@ chk "executor proxy debt (ETH)" "$exec_debt" 0 gt
 chk "client1 AAPL seat" "$c1_aapl" 0.0001
 chk "client1 SPY seat" "$c1_spy" 0.0001
 chk "brain TSLA tape bars" "$tape_bars" 1
+
+# --- the keep-alive pair (#5): dog + depot ---
+if [ -n "$DOG" ] && [ -n "$FUND" ]; then
+  dog_res=$(num "$(cast call $OMNI 'reserves(address)(uint256)' $DOG --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')")
+  dog_debt=$(num "$(cast call $OMNI 'debts(address)(uint256)' $DOG --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')")
+  depot_bal=$(num "$(cast balance $FUND --rpc-url $RPC_MAIN 2>/dev/null)")
+  horizon=$(cast call $FUND 'horizonLevel()(uint8)' --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')
+  horizon=${horizon:-9}
+  fed=$(cast call $FUND 'fedCount()(uint256)' --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')
+  OUT+="keep-alive: depot=$depot_bal REACT, horizonLevel=$horizon (0=inf,3=~7d,4=<3d), depot fedCount=${fed:-?}\n"
+  chk "dog reserves (REACT)" "$dog_res" 0.08
+  chk "dog debt" "$dog_debt" 0 gt
+  chk "depot balance (REACT)" "$depot_bal" 1
+  [ "$horizon" -ge 4 ] 2>/dev/null && { R=1; OUT+="depot horizon level = $horizon (RED, <3 days)\n"; }
+fi
 
 ST=GREEN; [ "$R" = 1 ] && ST=RED
 TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
