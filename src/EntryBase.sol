@@ -53,11 +53,11 @@ interface IERC20PermitUsdc {
 ///      this contract is the collected fees (P5 — a privilege may never
 ///      hold client funds), and it never rests anywhere else ours either:
 ///      the spoke's audited escrow holds it while fillers race (~1s
-///      measured). The recipient is ENFORCED to be the signer's own
-///      address — no quote, frontend or operator can reroute the money.
-///      An unfilled order expires at the fill deadline and the recovery
-///      rights (speedUpDeposit) belong to the depositor of record —
-///      the client, not us.
+///      measured), then the FINISHER's completion window (the modified
+///      P5 of ADR-ENTRY amendment 03.12 — the principal rides there for
+///      the minutes of the basket completion, with the client's escape
+///      hatch; an unfilled order's recovery rights belong to the
+///      depositor of record — the client, not us).
 ///
 ///      The KYC line (the registry): production-grade gating is out of
 ///      scope for the hackathon window; the contract enforces the
@@ -93,6 +93,16 @@ contract EntryBase {
     address public immutable usdg;
     /// @notice The destination chain id (4663) — pinned.
     uint256 public immutable destinationChainId;
+    /// @notice v2 (ADR-ENTRY amendment 03.12 — the on-chain completion):
+    ///         the order's recipient is the FINISHER, so the spoke's
+    ///         composable fill delivers (client, level) to it in the
+    ///         same transaction and the reactive loop completes the
+    ///         basket. The modified P5 (approved in the ADR): the
+    ///         principal rests in the finisher's window for the
+    ///         minutes of the completion, with the client's escape
+    ///         hatch; the recovery rights of an unfilled order stay
+    ///         with the CLIENT (the depositor of record).
+    address public immutable finisher;
 
     /// @notice The flat entry fee, in USDC units (0 = the door is free,
     ///         the registry default), taken before conversion. Registry:
@@ -117,8 +127,17 @@ contract EntryBase {
         _;
     }
 
-    constructor(address usdc_, address spoke_, address usdg_, uint256 destinationChainId_, uint256 feeFlat_) {
-        if (usdc_ == address(0) || spoke_ == address(0) || usdg_ == address(0)) revert ZeroAddress();
+    constructor(
+        address usdc_,
+        address spoke_,
+        address usdg_,
+        uint256 destinationChainId_,
+        address finisher_,
+        uint256 feeFlat_
+    ) {
+        if (usdc_ == address(0) || spoke_ == address(0) || usdg_ == address(0) || finisher_ == address(0)) {
+            revert ZeroAddress();
+        }
         if (destinationChainId_ == 0) revert ZeroAddress();
         if (feeFlat_ > FEE_FLAT_CAP) revert BadFee();
         owner = msg.sender;
@@ -126,6 +145,7 @@ contract EntryBase {
         spoke = IAcrossSpoke(spoke_);
         usdg = usdg_;
         destinationChainId = destinationChainId_;
+        finisher = finisher_;
         feeFlat = feeFlat_;
     }
 
@@ -159,13 +179,18 @@ contract EntryBase {
         if (minOut_ * 10_000 < net * MIN_OUT_FLOOR_BPS) revert BadMinOut();
         // P9: the causal event precedes the external spoke calls.
         emit EntryOrdered(client, level_, net, fee, minOut_);
-        // The typed on-chain order: everything binding — who, to whom
-        // (the signer), what, how much at the floor, which chain, until
-        // when — is a plain word in this calldata, public on Base.
+        // The typed on-chain order: everything binding — who, to whom,
+        // what, how much at the floor, which chain, until when — is a
+        // plain word in this calldata, public on Base. v2: the
+        // recipient is the pinned finisher (the completion window,
+        // modified P5 per ADR-ENTRY) and the message carries
+        // (client, level) — the composable delivery the finisher's
+        // handleV3AcrossMessage consumes; an empty message would
+        // REVERT the fill of a contract recipient, so it never is.
         usdc.approve(address(spoke), net);
         spoke.depositV3Now(
             client, // depositor of record: the client's speedUp/refund rights
-            client, // recipient: ENFORCED to the signer — never reroutable
+            finisher, // recipient: the completion window (the escape hatch is the client's)
             address(usdc),
             usdg,
             net,
@@ -174,7 +199,7 @@ contract EntryBase {
             address(0), // no exclusive relayer
             FILL_DEADLINE_OFFSET,
             0, // no exclusivity period: every filler races from block one
-            "" // no cross-chain message: the basket completion is [revisit]
+            abi.encode(client, level_) // the composable pair: who, at which risk level
         );
     }
 

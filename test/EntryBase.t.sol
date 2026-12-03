@@ -54,6 +54,7 @@ contract MockSpokePool {
     uint256 public lastInputAmount;
     uint256 public lastOutputAmount;
     uint256 public lastDestinationChainId;
+    bytes public lastMessage;
     uint256 public calls;
 
     constructor(MockPermitUsdc usdc_) {
@@ -71,9 +72,10 @@ contract MockSpokePool {
         address,
         uint32,
         uint32,
-        bytes calldata
+        bytes calldata message_
     ) external {
         usdc.transferFrom(msg.sender, address(this), inputAmount_); // the real pull
+        lastMessage = message_;
         lastDepositor = depositor_;
         lastRecipient = recipient_;
         lastInputToken = inputToken_;
@@ -88,8 +90,10 @@ contract MockSpokePool {
 /// @dev The one-signature entry (ADR-ENTRY, the Across seam): the FLAT
 ///      fee (the registry 24.11: fixes only, zero percent — a percent
 ///      breaks at scale) before conversion, the net deposited with the
-///      typed on-chain order in the same tx, the recipient ALWAYS the
-///      signer, the P5 invariant (balance == fees, never principal),
+///      typed on-chain order in the same tx, the recipient the pinned
+///      FINISHER with the composable (client, level) message (the
+///      modified P5 of ADR-ENTRY amendment 03.12), the P5 invariant
+///      (balance == fees, never principal),
 ///      the $10 floor, the $1 fee ceiling, the 2% small-deposit clip
 ///      and the 1% slippage floor.
 contract EntryBaseTest is Test {
@@ -99,6 +103,7 @@ contract EntryBaseTest is Test {
 
     address client = makeAddr("client");
     address owner = makeAddr("owner");
+    address finisher = makeAddr("finisher");
     uint256 constant DEST_CHAIN = 4663;
     address constant USDG = address(0x5fc5);
 
@@ -106,7 +111,7 @@ contract EntryBaseTest is Test {
         usdc = new MockPermitUsdc();
         spoke = new MockSpokePool(usdc);
         vm.prank(owner);
-        entry = new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 0); // the door is FREE (registry default)
+        entry = new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, finisher, 0); // the door is FREE (registry default)
     }
 
     /// @dev a valid floor (≥ 99% of the net)
@@ -139,7 +144,15 @@ contract EntryBaseTest is Test {
 
         assertEq(spoke.calls(), 1, "one typed order");
         assertEq(spoke.lastDepositor(), client, "depositor of record = the client (their speedUp rights)");
-        assertEq(spoke.lastRecipient(), client, "recipient = the signer, never reroutable");
+        assertEq(spoke.lastRecipient(), finisher, "recipient = the pinned finisher (the completion window)");
+        (address msgClient, uint8 msgLevel) = abi.decode(spoke.lastMessage(), (address, uint8));
+        assertEq(msgClient, client, "the composable message names the client");
+        assertEq(msgLevel, 2, "the composable message carries the level");
+        assertGt(
+            spoke.lastMessage().length,
+            0,
+            "never empty: a contract recipient with an empty message would revert the fill"
+        );
         assertEq(spoke.lastInputToken(), address(usdc));
         assertEq(spoke.lastOutputToken(), USDG, "the output token is pinned");
         assertEq(spoke.lastInputAmount(), 995e5, "the NET amount is deposited (the $0.50 flat fee carved)");
@@ -180,7 +193,7 @@ contract EntryBaseTest is Test {
     function test_Enter_TheSpokeRefuses_WholeTxReverts() public {
         RevertingSpoke bad = new RevertingSpoke();
         vm.prank(owner);
-        EntryBase e2 = new EntryBase(address(usdc), address(bad), USDG, DEST_CHAIN, 0);
+        EntryBase e2 = new EntryBase(address(usdc), address(bad), USDG, DEST_CHAIN, finisher, 0);
         usdc.mint(client, 100e6);
         vm.prank(client);
         vm.expectRevert("spoke down");
@@ -197,16 +210,16 @@ contract EntryBaseTest is Test {
         assertEq(entry.feeFlat(), 1e6);
         vm.prank(makeAddr("stranger"));
         vm.expectRevert(EntryBase.BadFee.selector); // constructor cap too
-        new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, 1e6 + 1);
+        new EntryBase(address(usdc), address(spoke), USDG, DEST_CHAIN, finisher, 1e6 + 1);
     }
 
     function test_Constructor_ZeroGuards() public {
         vm.prank(owner);
         vm.expectRevert(EntryBase.ZeroAddress.selector);
-        new EntryBase(address(usdc), address(spoke), address(0), DEST_CHAIN, 0);
+        new EntryBase(address(usdc), address(spoke), address(0), DEST_CHAIN, finisher, 0);
         vm.prank(owner);
         vm.expectRevert(EntryBase.ZeroAddress.selector);
-        new EntryBase(address(usdc), address(spoke), USDG, 0, 0);
+        new EntryBase(address(usdc), address(spoke), USDG, 0, finisher, 0);
     }
 
     function test_WithdrawFees_OwnerOnly() public {

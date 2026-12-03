@@ -94,9 +94,7 @@ contract EntryBaseForkTest is Test {
 
         assertEq(IUsdc(USDC).balanceOf(client), 0, "the client spent exactly the amount");
         assertEq(IUsdc(USDC).balanceOf(ENTRY), 0, "P5: the deployed door holds nothing at all");
-        assertEq(
-            IUsdc(USDC).balanceOf(SPOKE) - spokeBefore, net, "the spoke escrow holds the net (the typed order)"
-        );
+        assertEq(IUsdc(USDC).balanceOf(SPOKE) - spokeBefore, net, "the spoke escrow holds the net (the typed order)");
     }
 
     /// A robbed quote (the floor below 99% of the net) is refused before
