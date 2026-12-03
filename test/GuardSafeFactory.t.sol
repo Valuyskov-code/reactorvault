@@ -201,7 +201,9 @@ contract GuardSafeFactoryTest is Test {
         vm.expectRevert(GuardSafeFactory.BadParams.selector);
         factory.setSpectrumMeta(tsla, 0, 0); // an unset scale
         vm.expectRevert(GuardSafeFactory.BadParams.selector);
-        factory.setSpectrumMeta(tsla, 10_001, 0);
+        factory.setSpectrumMeta(tsla, 15_001, 0);
+        vm.expectRevert(GuardSafeFactory.BadParams.selector);
+        factory.setSpectrumMeta(tsla, 4_999, 0);
         address junk = makeAddr("junk");
         vm.expectRevert(GuardSafeFactory.BadParams.selector); // not in the spectrum
         factory.setSpectrumMeta(junk, 5_000, 0);

@@ -56,9 +56,11 @@ contract GuardSafeFactory {
         /// ADR-ENTRY §6 — the measured per-asset tilt:
         /// targetScaleBps: the level's TARGET share scales by the
         ///   asset's measured volatility (CTA vol-targeting canon:
-        ///   wild asset = smaller share). 10_000 = the level as-is.
-        ///   Numbers come from the deployment script off the measured
-        ///   spectrum; 0 is refused at the door (an unset scale).
+        ///   share ∝ reference_vol / asset_vol, clamped to
+        ///   [5_000, 15_000]). 10_000 = the level as-is. The reference
+        ///   is the level's MEDIAN measured vol — half the band scales
+        ///   up, half down. Numbers come from the deployment script
+        ///   off the measured spectrum; 0 is refused at the door.
         /// accruedYieldBps: the asset's actual accrued dividend yield
         ///   (the multiplier history read off the chain, ADR-ENTRY §7)
         ///   — the income-quality input of the entry rank. Informational
@@ -188,7 +190,7 @@ contract GuardSafeFactory {
         noDelegateCall
     {
         if (asset_ == address(0)) revert ZeroAddress();
-        if (targetScaleBps_ == 0 || targetScaleBps_ > 10_000) revert BadParams();
+        if (targetScaleBps_ == 0 || targetScaleBps_ < 5_000 || targetScaleBps_ > 15_000) revert BadParams();
         SpectrumEntry storage e = spectrumOf[asset_];
         if (!e.active) revert BadParams();
         e.targetScaleBps = targetScaleBps_;
