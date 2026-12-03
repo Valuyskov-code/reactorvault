@@ -25,8 +25,11 @@ BRAIN=${MAIN_RULES:?MAIN_RULES}
 EXEC=${MAIN_EXECUTOR:?MAIN_EXECUTOR}
 FACTORY=${MAIN_FACTORY:?MAIN_FACTORY}
 ENTRY=${MAIN_ENTRY:-}
-C1_VAULT=0x692b423db2849dcc4e262a2b1ea714bdb116ce3c
-C2_VAULT=0xd7bb05ba54e5e2a284ce1be4055a40a26b5b3c92
+# the demo basket of client-1 (the circle 03.12): AAPL + SPY seats
+C1_VAULT=0xc2e6421db984690e0e821e29537d91cb01190969
+C1_VAULT2=0x7eea981adeee84269be1a39cbb9abe81d3c4147d
+AAPL=0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9
+SPY=0x117cc2133c37B721F49dE2A7a74833232B3B4C0C
 TSLA=0x322F0929c4625eD5bAd873c95208D54E1c003b2d
 TSLA_FEED=0x39eDf5ef54150A30d2C4F1b982FbB8f93050BC37
 
@@ -44,8 +47,8 @@ brain_res=$(num "$(cast call $OMNI 'reserves(address)(uint256)' $BRAIN --rpc-url
 brain_debt=$(num "$(cast call $OMNI 'debt(address)(uint256)' $BRAIN --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')")
 tank=$(num "$(cast balance $EXEC --rpc-url $RPC_RH 2>/dev/null)")
 exec_debt=$(num "$(cast call $PROXY 'debt(address)(uint256)' $EXEC --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c1_tsla=$(num "$(cast call $TSLA 'balanceOf(address)(uint256)' $C1_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c2_tsla=$(num "$(cast call $TSLA 'balanceOf(address)(uint256)' $C2_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+c1_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C1_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+c1_spy=$(num "$(cast call $SPY 'balanceOf(address)(uint256)' $C1_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
 tape_bars=$(cast call $BRAIN 'tapeBarsOf(uint256,address)(uint256)' 4663 $TSLA_FEED --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')
 tape_bars=${tape_bars:-0}
 subs_ok=$(cast call $BRAIN 'guardFactories(uint256)(address)' 4663 --rpc-url $RPC_MAIN 2>/dev/null | tr -d '[:space:]')
@@ -55,8 +58,8 @@ chk "brain reserves (REACT)" "$brain_res" 3
 chk "brain debt" "$brain_debt" 0 gt
 chk "executor tank (ETH)" "$tank" 0.0005
 chk "executor proxy debt (ETH)" "$exec_debt" 0 gt
-chk "client1 vault TSLA" "$c1_tsla" 0.001
-chk "client2 vault TSLA" "$c2_tsla" 0.001
+chk "client1 AAPL seat" "$c1_aapl" 0.0001
+chk "client1 SPY seat" "$c1_spy" 0.0001
 chk "brain TSLA tape bars" "$tape_bars" 1
 
 ST=GREEN; [ "$R" = 1 ] && ST=RED
