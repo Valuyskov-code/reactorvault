@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "reactorvault",
   "description": "Non-custodial on-chain risk guardian. The owner sets boundaries (drawdown floor, concentration cap, stale-feed pause); a reactive contract watches price feeds around the clock and an executor enforces the rules on-chain. Contracts and events are the whole interface - no UI dependency, machine-native by construction.",
-  "updated": "2026-11-28",
+  "updated": "2026-12-03",
   "howToUse": {
     "contracts": "Every deployed family member with chain, address, generation and role. Verify with eth_getCode before use - never trust an address without asking the chain.",
     "events": "Push channel: subscribe to topic0 on the contract's chain and you learn about alarms and actions before any human dashboard renders them. All state is public on-chain, no auth, no API keys.",
@@ -30,6 +30,11 @@
       "rpc": "https://rpc.mainnet.chain.robinhood.com",
       "explorer": "https://robinhoodchain.blockscout.com",
       "status": "planned"
+    },
+    "8453": {
+      "name": "Base (mainnet)",
+      "rpc": "https://mainnet.base.org",
+      "explorer": "https://base.blockscout.com"
     }
   },
   "generations": {
@@ -197,8 +202,8 @@
       "chainId": 1597,
       "address": "0xF82b2E1D6e7B693755C5c123E8de537884821C61",
       "generation": "main",
-      "status": "live",
-      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel.",
+      "status": "conserved",
+      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
       "semantics": "initialized()"
     },
     {
@@ -207,8 +212,8 @@
       "chainId": 4663,
       "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
       "generation": "main",
-      "status": "live",
-      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path.",
+      "status": "conserved",
+      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
       "semantics": "guardFactory()"
     },
     {
@@ -217,8 +222,8 @@
       "chainId": 4663,
       "address": "0xc643bA9D0Cdee65d2eB1BED09B63230974777661",
       "generation": "main",
-      "status": "live",
-      "description": "Spectrum admission (9 measured assets), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "status": "conserved",
+      "description": "Spectrum admission (9 measured assets), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
       "semantics": "onboardingPaused()"
     },
     {
@@ -226,6 +231,36 @@
       "role": "chassis pool safe",
       "chainId": 4663,
       "address": "0x4f3367267f3f7b922448dBE8Ce726C82b083c882",
+      "generation": "main",
+      "status": "conserved",
+      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+      "semantics": "poolAdapterCount()"
+    },
+    {
+      "name": "GasVault",
+      "role": "chassis fund",
+      "chainId": 4663,
+      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+      "generation": "main",
+      "status": "conserved",
+      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+      "semantics": "treasury()"
+    },
+    {
+      "name": "GuardSafeFactory",
+      "role": "the client's door",
+      "chainId": 4663,
+      "address": "0xa11AbEC935FD0b6e086e58C34e827532250CA514",
+      "generation": "main",
+      "status": "live",
+      "description": "Spectrum admission (9 measured assets + the measured tilt: vol scale, accrued yield), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "semantics": "onboardingPaused()"
+    },
+    {
+      "name": "AssetVault",
+      "role": "chassis pool safe",
+      "chainId": 4663,
+      "address": "0x014AC859A582A1A0B58139c4C3Be797A7fb02C43",
       "generation": "main",
       "status": "live",
       "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family).",
@@ -235,11 +270,21 @@
       "name": "GasVault",
       "role": "chassis fund",
       "chainId": 4663,
-      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+      "address": "0x66EB813586e6908907dCAb2D67C741928C736C9E",
       "generation": "main",
       "status": "live",
       "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees).",
       "semantics": "treasury()"
+    },
+    {
+      "name": "EntryBase",
+      "role": "the one-signature entry",
+      "chainId": 8453,
+      "address": "0x0A452505DE752c420AA09fA9D6bf7242B81df776",
+      "generation": "main",
+      "status": "live",
+      "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5).",
+      "semantics": "feeFlat()"
     }
   ],
   "events": [

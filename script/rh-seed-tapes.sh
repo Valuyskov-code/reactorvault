@@ -112,7 +112,11 @@ PY
     echo "   SKIP: the brain already holds a ${HELD}-bar tape"
     rm -f "$BARS"; continue
   fi
-  ARGS=$(tr '\n' ' ' < "$BARS")
+  # comma-separated, NO trailing separator — cast's array parser takes
+  # "[w1,w2,…]" (space-separated or trailing-space arrays fail: the
+  # 01.12 quoting lesson's next of kin, live-only — rehearsals echo
+  # and never parse)
+  ARGS=$(paste -sd, "$BARS")
   if [ "$LIVE" = "1" ]; then
     if cast send "$BRAIN" 'seedTape(uint256,address,uint256[])' 4663 "$emitter" "[$ARGS]" \
       --private-key "$DEPLOYER_PRIVATE_KEY" --rpc-url "$RPC_MAIN" >/dev/null 2>&1; then
