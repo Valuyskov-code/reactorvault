@@ -22,14 +22,12 @@
     "1597": {
       "name": "Reactive (mainnet)",
       "rpc": "https://mainnet-rpc.rnk.dev",
-      "explorer": "https://reactscan.io",
-      "status": "planned"
+      "explorer": "https://reactscan.io"
     },
     "4663": {
       "name": "Robinhood Chain (mainnet)",
       "rpc": "https://rpc.mainnet.chain.robinhood.com",
-      "explorer": "https://robinhoodchain.blockscout.com",
-      "status": "planned"
+      "explorer": "https://robinhoodchain.blockscout.com"
     },
     "8453": {
       "name": "Base (mainnet)",
@@ -40,7 +38,7 @@
   "generations": {
     "w2.2": "The live testnet stand (deployed 19.11). Superseded by the w3 pay-on-delivery family at the next redeploy; keeps running as the chassis economy stand.",
     "w3": "Pay-on-delivery family (ADR-GAS): accrued fees, fee cap = auto-refuse, two-sided fund, per-action billing. Deploy rehearsed dry; live deploy pending.",
-    "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Planned 28-30.11."
+    "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Live since 01.12 (#4); the #5 redeploy 03.12 (trend core, duty, the one-signature entry lane, the band door) + the keep-alive pair (dog + depot, 03.12 evening)."
   },
   "contracts": [
     {
@@ -295,6 +293,46 @@
       "status": "live",
       "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls.",
       "semantics": "spectrumCount()"
+    },
+    {
+      "name": "RulesEngine",
+      "role": "brain (the guard guardian, #5)",
+      "chainId": 1597,
+      "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
+      "generation": "main",
+      "status": "live",
+      "description": "The #5 mainnet brain: the 1597 cron staleness patrol, the trend core (Turtle/Donchian windows on seeded + live day bars), the duty invoice calendar, gas-chunked guardAction orders, the factory onboarding channel; 4 live subscriptions (cron, factory, the armed client feeds). Seeded tapes: 9 assets.",
+      "semantics": "initialized()"
+    },
+    {
+      "name": "Executor",
+      "role": "executor (the guard vertical, #5)",
+      "chainId": 4663,
+      "address": "0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136",
+      "generation": "main",
+      "status": "live",
+      "description": "The #5 executor: re-verifies NOW (freshness, bound) at delivery, admission pulled from the door at action time, acts through the clients' GuardVaults, bills pay-on-delivery + the monthly duty; the USDG fee income path (withdrawGuardFees); coverDebt() hatch for the callback proxy debt.",
+      "semantics": "guardFactory()"
+    },
+    {
+      "name": "Watchdog",
+      "role": "dog (keep-alive, #5)",
+      "chainId": 1597,
+      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+      "generation": "main",
+      "status": "live",
+      "description": "The #5 patrol: a Cron10000 tick (~2.8h) drives the depot's ward feeding; ears on the brain's and the depot's blacklisting (an instant public bark + a revival order), the depot's DogFed mirror and the LowFund cry. The #4 dog was paused 03.12 (revert burn stopped).",
+      "semantics": "barkCount()"
+    },
+    {
+      "name": "ReliefFund",
+      "role": "depot (keep-alive, #5)",
+      "chainId": 1597,
+      "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
+      "generation": "main",
+      "status": "live",
+      "description": "The #5 fuel depot: feeds wards by real numbers (SYSTEM reserves - debt): the brain below the 3 REACT floor gets a 2 REACT depositTo portion (the same deposit clears SYSTEM debt - the vendor re-whitelists); the dog's ration 0.05; the supply horizon 30/14/7/3 days; the owner withdraw() exit.",
+      "semantics": "wardCount()"
     }
   ],
   "events": [
@@ -444,10 +482,93 @@
       "chainId": 11155111,
       "topic0": "0x154579796f109b0295f005469ac360177276b7d4b0e47f993db48096fa79cf7b",
       "meaning": "The buyer pulled purchase funds from the fund (bounded by earned)."
+    },
+    {
+      "name": "GuardFired(uint8,address,uint256,uint256,uint8)",
+      "contract": "RulesEngine",
+      "chainId": 1597,
+      "topic0": "0x697f107ccba148e04a577a4d38fa685cf533a840428b0aeabd83736437f96d6d",
+      "meaning": "The brain computed a guard step: (kind, feed, chain, price, anchor, rung) - the WHEN half of the causal tape."
+    },
+    {
+      "name": "GuardActed(uint8,address,uint256,uint256,uint256)",
+      "contract": "Executor",
+      "chainId": 4663,
+      "topic0": "0x56934e480b34c0cd11f6c3c4222a61ba8f7a7b5236e024eb1f3820dab5aee5ff",
+      "meaning": "The executor acted on a delivered order: (kind, asset, price, amountIn, amountOut) - the HOW-MUCH half; the tape row GuardFired -> GuardActed."
+    },
+    {
+      "name": "GuardSkipped(uint8,address,address,uint8)",
+      "contract": "Executor",
+      "chainId": 4663,
+      "topic0": "0x1b686f67d24f85d32e90163096fba0e259becde92151dc3f8f9c41d885922e06",
+      "meaning": "A delivered order was skipped with a reason code (recovered price, stale feed, paused, duty stopped) - quiet discipline, no paid panic."
+    },
+    {
+      "name": "GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)",
+      "contract": "GuardSafeFactory",
+      "chainId": 4663,
+      "topic0": "0xe509bffd4c812efe9999b15a073d55254016ebe766dd1d4abca949909111ffc3",
+      "meaning": "A client's guard seat was created by the door: the event the brain arms itself on (reactive onboarding, zero operator hands)."
+    },
+    {
+      "name": "EntryOrdered(address,uint8,uint256,uint256,uint256)",
+      "contract": "EntryBase",
+      "chainId": 8453,
+      "topic0": "0x0caa552706f338285a5667d85922ea5b4b7c8aed458c188e81e80a67bfd94da3",
+      "meaning": "The one-signature entry: the client's USDC permit pulled, the flat fee carved, the typed on-chain Across order placed (recipient = the signer only)."
+    },
+    {
+      "name": "Fed(address,uint256,uint256)",
+      "contract": "ReliefFund",
+      "chainId": 1597,
+      "topic0": "0x561cec2b400d5771cc9444b53f9a58237109038af047dbaf284406b5632c4f7e",
+      "meaning": "The depot fed a ward by real numbers: (ward, portion, balanceAfter) - the keep-alive heartbeat; the brain's feeding lands here."
+    },
+    {
+      "name": "DogFed(address,uint256,uint256)",
+      "contract": "ReliefFund",
+      "chainId": 1597,
+      "topic0": "0x9f3bed414b64e23c3983605c6c6d73a2f51066b84153a7ce530aa87f9dc95ff3",
+      "meaning": "The depot fed the dog itself: (ration, reservesAfter) - the patrol's own supply report (the dog's honest balance mirror)."
+    },
+    {
+      "name": "LowFund(uint256,uint256)",
+      "contract": "ReliefFund",
+      "chainId": 1597,
+      "topic0": "0x1c76b1eb5db7fa5763cebf51d38f1cddbc2b3c129bcb46a785535947132532cb",
+      "meaning": "The depot's native balance fell below minReserve: the top-up signal (repeats every tick while low - the system does not die silently)."
+    },
+    {
+      "name": "HorizonAlert(uint256,uint256,uint256,uint8)",
+      "contract": "ReliefFund",
+      "chainId": 1597,
+      "topic0": "0x3281184b60902b5a4ced3645bebc051413971de4b5975765aefc78d0e8dda225",
+      "meaning": "The fuel supply horizon crossed a 30/14/7/3-day level: (daysLeft, balance, burnRatePerDay, level) - the honest reserve cry."
+    },
+    {
+      "name": "WatchdogAlert(uint256,uint256,bool)",
+      "contract": "Watchdog",
+      "chainId": 1597,
+      "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
+      "meaning": "The dog barked (or reported recovery): (lastPulseBlock, currentBlock, isRecovery) - the public alarm channel."
     }
   ],
   "evidence": {
-    "note": "Full-cycle transaction hashes (origin event -> react -> callback) are added here at submission. Until then the live stand is monitored by the sensor; counters are readable on-chain (see events above)."
+    "demoCapitalCircle": {
+      "note": "The full product loop live, 03.12: a TSLA exit -> Across to Base -> ONE signature (permit -> EntryOrdered -> FundsDeposited) -> the algorithm picked AAPL+SPY (level 1) -> client-owned seats armed by the brain. Dossier: internal evidence (demo-circle-0312.md).",
+      "entryTx": "0x296f3086bfd8687da544f393831cc7c2b2e6b767053d1e9335c4a164980a4fd8"
+    },
+    "keepAliveWiring": {
+      "note": "The keep-alive pair merged into family #5 (03.12 evening, the #4 recipe byte-for-byte): deploy -> init -> wards (brain 3/2, dog 0.3/0.2) -> policies zeroed -> burnRate 2.6/day -> funding (dog 0.3, depot 10.2 REACT). The #4 dog paused the same evening (revert burn stopped).",
+      "dogDeploy": "0x0e35bf428cc55406d9c7b4d2bba0276c72e8b9a8376dd7b21cd45502f35798ca",
+      "depotDeploy": "0xacbf965fb60f6bb2e2e9b679460a45794db5dd1a35115bb5b993a3e15fb10358",
+      "brainWard": "0x01af08ee9c6fb9231ddb52a592d6a094cfe05150234f7ca7c68d34eb562d4ebd",
+      "dogBootstrap": "0x62e315ac1d4e6392a5b1ca5d6c0de4a15865e31a5578bf28b09a6170cf1a1144",
+      "depotFunding": "0x31a0835dc71d4da2cf7d2bb4c4c295414e9fb4b3cbcdf4dca3052122b525c219",
+      "dog4Pause": "0x93347a6c1b08dfcdd0ab9945e8d149be64a41ba10e1cb59f3a5f77d646d9874f"
+    },
+    "note": "The live stand is monitored by the sensor; counters are readable on-chain (see the events above)."
   },
   "links": {
     "repo": "https://github.com/grottnnov/reactorvault",
