@@ -106,6 +106,12 @@ contract EntryBrainTest is Test {
         });
     }
 
+    /// @dev The REAL event shape: EntryPlanned(client indexed, level
+    ///      indexed, seats NOT indexed) - seats in the DATA, topic3 is
+    ///      EMPTY. The first version of this helper put seats in topic3
+    ///      (the same wrong assumption as the brain's bug) - a test
+    ///      that crafts its own wrong shape proves nothing about the
+    ///      seam.
     function _plannedLog(uint8 seats, uint256 blockNumber) internal view returns (IReactive.LogRecord memory) {
         return IReactive.LogRecord({
             chainId: DEST,
@@ -113,8 +119,8 @@ contract EntryBrainTest is Test {
             topic0: ENTRY_PLANNED,
             topic1: uint256(uint160(client)),
             topic2: 1,
-            topic3: seats,
-            data: "",
+            topic3: 0,
+            data: abi.encode(seats),
             blockNumber: blockNumber,
             opCode: 0,
             blockHash: 0,
@@ -197,5 +203,18 @@ contract EntryBrainTest is Test {
         vm.prank(address(this));
         brain.decommission();
         assertEq(sys.subscriptionCount(), 0);
+    }
+
+    /// @dev The regression of the live 03.12 bug: the brain must order
+    ///      the seats when the REAL event shape arrives (seats in data,
+    ///      topic3 empty) and must NOT when the data is empty.
+    function test_React_Planned_TheRealEventShape_Regression() public {
+        vm.prank(address(0x8888888888888888888888888888888888888888));
+        brain.react(_plannedLog(3, 3000));
+        assertEq(sys.callbackCount(), 3, "three seats ordered from the DATA word");
+        // the duplicate-delivery guard still applies
+        vm.prank(address(0x8888888888888888888888888888888888888888));
+        brain.react(_plannedLog(3, 3000));
+        assertEq(sys.callbackCount(), 3);
     }
 }

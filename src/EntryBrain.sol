@@ -183,9 +183,13 @@ contract EntryBrain is AbstractReactive {
             return;
         }
         if (log_.topic0 == ENTRY_PLANNED_TOPIC) {
-            // EntryPlanned(client indexed, level indexed, seats indexed)
+            // EntryPlanned(address indexed client, uint8 indexed level,
+            // uint8 seats) — seats is NOT indexed: it rides in the DATA
+            // (the seam lesson paid live 03.12: the first brain read
+            // topic3 - empty for a 2-indexed event - and ordered ZERO
+            // seat callbacks; parse by the DECLARED shape, never memory)
             address client = address(uint160(log_.topic1));
-            uint8 seats = uint8(log_.topic3);
+            uint8 seats = abi.decode(log_.data, (uint8));
             for (uint8 i = 0; i < seats; i++) {
                 SYSTEM.requestCallbackV_1_0(
                     ISystemContract.CallbackConfiguration_V_1_0({

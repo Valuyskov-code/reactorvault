@@ -77,7 +77,6 @@ chk "client2 AAPL seat" "$c2_aapl" 0.0001
 chk "client2 SPY seat" "$c2_spy" 0.0001
 if [ -n "$FIN" ]; then
   fin_tank=$(num "$(cast balance $FIN --rpc-url $RPC_RH 2>/dev/null)")
-  OUT+="finisher tank (ETH) = $fin_tank\n"
   chk "finisher tank (ETH)" "$fin_tank" 0.00005
 fi
 
