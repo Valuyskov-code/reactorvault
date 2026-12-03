@@ -30,9 +30,12 @@ FACTORY=${MAIN_FACTORY:?MAIN_FACTORY}
 ENTRY=${MAIN_ENTRY:-}
 DOG=${MAIN_DOG:-}
 FUND=${MAIN_FUND:-}
-# the demo basket of client-1 (the circle 03.12): AAPL + SPY seats
+FIN=${MAIN_FINISHER:-}
+# the demo baskets: client-1 (03.12) + client-2 (the on-chain completion, 03.12)
 C1_VAULT=0xc2e6421db984690e0e821e29537d91cb01190969
 C1_VAULT2=0x7eea981adeee84269be1a39cbb9abe81d3c4147d
+C2_VAULT=0xeC6Bf907c75E9B1F6845106854fE8ee2d20e9Be8
+C2_VAULT2=0x22462a20416ef57f0f8d1581359a7b219bb0fc3a
 AAPL=0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9
 SPY=0x117cc2133c37B721F49dE2A7a74833232B3B4C0C
 TSLA=0x322F0929c4625eD5bAd873c95208D54E1c003b2d
@@ -66,6 +69,17 @@ chk "executor proxy debt (ETH)" "$exec_debt" 0 gt
 chk "client1 AAPL seat" "$c1_aapl" 0.0001
 chk "client1 SPY seat" "$c1_spy" 0.0001
 chk "brain TSLA tape bars" "$tape_bars" 1
+
+# --- the entry lane (03.12): the finisher's window + client-2's seats ---
+c2_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C2_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+c2_spy=$(num "$(cast call $SPY 'balanceOf(address)(uint256)' $C2_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+chk "client2 AAPL seat" "$c2_aapl" 0.0001
+chk "client2 SPY seat" "$c2_spy" 0.0001
+if [ -n "$FIN" ]; then
+  fin_tank=$(num "$(cast balance $FIN --rpc-url $RPC_RH 2>/dev/null)")
+  OUT+="finisher tank (ETH) = $fin_tank\n"
+  chk "finisher tank (ETH)" "$fin_tank" 0.00005
+fi
 
 # --- the keep-alive pair (#5): dog + depot ---
 if [ -n "$DOG" ] && [ -n "$FUND" ]; then

@@ -280,8 +280,8 @@
       "chainId": 8453,
       "address": "0x0A452505DE752c420AA09fA9D6bf7242B81df776",
       "generation": "main",
-      "status": "live",
-      "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5).",
+      "status": "conserved",
+      "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5). Superseded 03.12 evening by v2b (the finisher recipient + the composable (client, level) message).",
       "semantics": "feeFlat()"
     },
     {
@@ -290,8 +290,8 @@
       "chainId": 4663,
       "address": "0x3c954fF3a8cEbAde067DBEcF7e7Dd330E8D16387",
       "generation": "main",
-      "status": "live",
-      "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls.",
+      "status": "conserved",
+      "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 evening by the v3 completion door (the deposit relay + importVault; the pointers moved, the rollback = the pointers back).",
       "semantics": "spectrumCount()"
     },
     {
@@ -333,6 +333,56 @@
       "status": "live",
       "description": "The #5 fuel depot: feeds wards by real numbers (SYSTEM reserves - debt): the brain below the 3 REACT floor gets a 2 REACT depositTo portion (the same deposit clears SYSTEM debt - the vendor re-whitelists); the dog's ration 0.05; the supply horizon 30/14/7/3 days; the owner withdraw() exit.",
       "semantics": "wardCount()"
+    },
+    {
+      "name": "GuardSafeFactory",
+      "role": "the client's door (v3, the completion lane)",
+      "chainId": 4663,
+      "address": "0x49F6099A934a52b53bEDB523300674Ba4E6c94Fa",
+      "generation": "main",
+      "status": "live",
+      "description": "The v3 door: the mirrored spectrum (9 measured assets + presets, 03.12), the provision relay (the vault pulls both legs directly from the source - the door never holds a wei) and importVault (the admission continuity for the v1-minted client seats). The executor's and the brain's factory pointers moved here 03.12 evening.",
+      "semantics": "spectrumCount()"
+    },
+    {
+      "name": "EntryFinisher",
+      "role": "the on-chain completion window",
+      "chainId": 4663,
+      "address": "0x412EDb1F8159D1609466e56c370b07664953e8d8",
+      "generation": "main",
+      "status": "live",
+      "description": "The ADR-ENTRY amendment-03.12 completion: receives the client's USDG as the Across recipient (the composable handleV3AcrossMessage - spoke-only, the dumb-handler rule), ranks on the brain's callback (strength = live price / window max, the 10% equality band), creates client-owned seats through the door, buys, deposits via the relay; one seat per callback + the permissionless step() crank; the client's escape hatch. Proven live 03.12: client-2's $12.25 entry completed into AAPL+SPY seats.",
+      "semantics": "door()"
+    },
+    {
+      "name": "EntryBrain",
+      "role": "the entry ear (reactive)",
+      "chainId": 1597,
+      "address": "0xe9393939bCa7d559077c8F8835F600b38e959747",
+      "generation": "main",
+      "status": "live",
+      "description": "The additive lane's reactive brain: seeded day tapes (the strict windows), two zero-noise ears on the finisher's events, the idempotent react; on CapitalArrived orders the rank callback, on EntryPlanned the seat callbacks (one per seat, the GUARD_BATCH chunk canon). Fed as a depot ward (floor 0.2/portion 0.1).",
+      "semantics": "tapedFeedCount()"
+    },
+    {
+      "name": "EntryBase",
+      "role": "the one-signature entry (v2b)",
+      "chainId": 8453,
+      "address": "0xeE85da38A555b7e94c5dcdD7Da1dD05ceb713e7a",
+      "generation": "main",
+      "status": "live",
+      "description": "v2b: the typed Across order names the pinned finisher (the modified P5 of ADR-ENTRY: the completion window + the escape hatch) and the message carries (client, level) - the composable pair. An empty message would revert the fill; never empty.",
+      "semantics": "feeFlat()"
+    },
+    {
+      "name": "EntryBase",
+      "role": "v2 (superseded pre-funding)",
+      "chainId": 8453,
+      "address": "0x7689B19793F167FCb68e9Acdc6bc2F658d673243",
+      "generation": "main",
+      "status": "conserved",
+      "description": "Deployed 03.12 with a from-memory USDC pin that turned out wrong - caught by the chain-truth check against the live v1 before any funds moved. Superseded by v2b the same hour; no client funds ever touched it.",
+      "semantics": "feeFlat()"
     }
   ],
   "events": [
@@ -552,6 +602,55 @@
       "chainId": 1597,
       "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
       "meaning": "The dog barked (or reported recovery): (lastPulseBlock, currentBlock, isRecovery) - the public alarm channel."
+    },
+    {
+      "name": "CapitalArrived(address,uint8,uint256)",
+      "contract": "EntryFinisher",
+      "chainId": 4663,
+      "topic0": "0xea4a47e8a0374e62c693f257f1a0f3c72412c1e26bdb7245868232c6deb399f5",
+      "meaning": "The composable fill landed in the completion window: (client, level, amount) - the entry brain's trigger."
+    },
+    {
+      "name": "EntryPlanned(address,uint8,uint8)",
+      "contract": "EntryFinisher",
+      "chainId": 4663,
+      "topic0": "0xa75d079d4fb43bc29169295a3bafba5d1c4db7ed6e0e7143337922083bc761d0",
+      "meaning": "The rank is stored: (client, level, seats) - the brain orders one seat callback per seat on this."
+    },
+    {
+      "name": "SeatCompleted(address,uint8,address,address,uint256)",
+      "contract": "EntryFinisher",
+      "chainId": 4663,
+      "topic0": "0x61f04cfa55bbcc0e8f3d44d895736010e9e6701236258ea8e2d2ead06660056f",
+      "meaning": "One seat done: the client-owned vault funded (both legs) - the completion tape row."
+    },
+    {
+      "name": "EntryCompleted(address,uint8,uint8)",
+      "contract": "EntryFinisher",
+      "chainId": 4663,
+      "topic0": "0x0a4096f437fb1009483062529e49bffb84b68f16c76226eca3ff0f1ef82eb2ad",
+      "meaning": "The whole entry completed: the window is empty, the money sits in the client's own vaults."
+    },
+    {
+      "name": "Escaped(address,uint256)",
+      "contract": "EntryFinisher",
+      "chainId": 4663,
+      "topic0": "0x269e83aa344ca69d7f595443a570fe10986bbbbfe4db21d485b7634ede2405fe",
+      "meaning": "The client pulled his un-completed window credit - the escape hatch, always works."
+    },
+    {
+      "name": "PlanOrdered(address,uint8,uint256)",
+      "contract": "EntryBrain",
+      "chainId": 1597,
+      "topic0": "0x7de2b6b7f8241779db1c65dd804a53b1f786f4527e0406ff55bf8abcd3c2f5dc",
+      "meaning": "The brain reacted to the arrival and ordered the rank callback (the rvm slot injects the sender)."
+    },
+    {
+      "name": "SeatsOrdered(address,uint8)",
+      "contract": "EntryBrain",
+      "chainId": 1597,
+      "topic0": "0xd2c6d290254e8fcec2032ce23cf901a30ee97275e4ad1cb70b0df2abeebed880",
+      "meaning": "The brain ordered the seat callbacks - one per seat (the chunk canon)."
     }
   ],
   "evidence": {
@@ -568,7 +667,19 @@
       "depotFunding": "0x31a0835dc71d4da2cf7d2bb4c4c295414e9fb4b3cbcdf4dca3052122b525c219",
       "dog4Pause": "0x93347a6c1b08dfcdd0ab9945e8d149be64a41ba10e1cb59f3a5f77d646d9874f"
     },
-    "note": "The live stand is monitored by the sensor; counters are readable on-chain (see the events above)."
+    "note": "The live stand is monitored by the sensor; counters are readable on-chain (see the events above).",
+    "completionCircle": {
+      "note": "The on-chain completion lane proven live 03.12 (client-2, level 1, $12.25): the TSLA sale -> the bridge to Base -> ONE signature (permit -> EntryOrdered -> the typed Across order) -> the composable fill (CapitalArrived) -> the brain's rank callback (EntryPlanned: AAPL+SPY by the algorithm) -> the seat executions (the crank path: the vendor's callback gas ceiling is the open question, documented) -> client-2-owned seats armed by brain #5.",
+      "entryTx": "0x94acaab152ad2d2a1eebcce4ad6e90aaa9f2a8d7c76321630003e910781f6ea6",
+      "fillTx": "0x96e848b3b9419d25a20cd187aa970c064032e9115726324dcc088590e9bb9aa1",
+      "planCallbackTx": "0x63449b0a1b87328b666e288cd6988d530ff5d8efa97876077325c2c18c72aea1",
+      "brainReactPlan": "0x51a740a0c1a8bae23ec3567844dbe5d89fd0bcfb8c7ca86d6bb20ee6f29f7844",
+      "brainReactSeats": "0x957a82b13da68e3479b126102d71f0f9faa0a410b8eee1a48d4f9d7b015b363a",
+      "seat0Crank": "0xd14310d98f619e6fd1d9b13e8ea9d632072ed4cc1ddff0d17482a2bca127f1fd",
+      "seat1CrankByTheClient": "0xd6e5e04c5038cf42018998287ce54f7459f2baa316fa5d08363e8f5beb67372e",
+      "tslaSale": "0x3dd3e0646a4e08826bbcea94f7d972ab9907135337b1cb2addd22cc4d2870d2e",
+      "bridgeDeposit": "0x2fb164a1d560edbe873b2508692772e68e84a71355d8cfd6a5e0276b831a6cd1"
+    }
   },
   "links": {
     "repo": "https://github.com/grottnnov/reactorvault",
