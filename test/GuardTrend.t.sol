@@ -829,8 +829,12 @@ contract GuardRotateVaultTest is Test {
         feed.setRound(int256(100e8), block.timestamp);
 
         vm.startPrank(alice);
-        home = new GuardVault(address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0);
-        away = new GuardVault(address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0);
+        home = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0, address(0)
+        );
+        away = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0, address(0)
+        );
         vm.stopPrank();
 
         usdg.mint(alice, 100_000e6);
@@ -880,8 +884,9 @@ contract GuardRotateVaultTest is Test {
 
     function testRotateStable_SameOwnerRequired() public {
         _fill(0, 10e6);
-        GuardVault foreign =
-            new GuardVault(address(stock), address(usdg), address(feed), address(adapter), bob, stranger, 0);
+        GuardVault foreign = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), bob, stranger, 0, address(0)
+        );
         vm.prank(bob);
         vm.expectRevert(GuardVault.RotationOwnerMismatch.selector);
         home.rotateStableTo(address(foreign));

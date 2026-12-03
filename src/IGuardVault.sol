@@ -49,6 +49,13 @@ interface IGuardVault {
     function assetToken() external view returns (address);
     function stableToken() external view returns (address);
 
+    /// @notice v2 (ADR-ENTRY amendment 03.12): the minting factory
+    ///         deposits on behalf of a SOURCE (the completion lane).
+    ///         Only the factory may call; the pull is from the source;
+    ///         deposits only ADD to the owner's balances.
+    function depositStableFor(address source, uint256 amount) external;
+    function depositAssetFor(address source, uint256 amount) external;
+
     /// @dev Raw balances (asset decimals / stable decimals).
     function assetBalance() external view returns (uint256);
     function stableBalance() external view returns (uint256);

@@ -43,7 +43,9 @@ contract GuardVaultTest is Test {
         feed.setRound(int256(PRICE), block.timestamp);
 
         vm.prank(alice);
-        vault = new GuardVault(address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0);
+        vault = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), bob, address(0), 0, address(0)
+        );
 
         stock.mint(alice, 1000e18);
         usdg.mint(alice, 100_000e6);
@@ -223,5 +225,55 @@ contract GuardVaultTest is Test {
     function _rebuy(uint64 target, uint64 band) internal returns (uint256 inAmt, uint256 outAmt) {
         vm.prank(bob);
         (inAmt, outAmt) = vault.guardRebuy(target, band);
+    }
+
+    // ---------------------------------------------- v2: the factory deposit path
+
+    /// @dev The completion lane's seam (ADR-ENTRY amendment 03.12): the
+    ///      MINTING factory may deposit on behalf of a SOURCE — the
+    ///      vault pulls from it; deposits only ADD to the owner's
+    ///      balances; everyone else is refused; the owner path is
+    ///      untouched.
+    function test_FactoryDepositFor_TheCompletionSeam() public {
+        address mintingFactory = makeAddr("factory");
+        address source = makeAddr("finisher");
+        vm.prank(alice);
+        GuardVault v2 = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), bob, alice, 0, mintingFactory
+        );
+        stock.mint(source, 10e18);
+        usdg.mint(source, 1000e6);
+        vm.startPrank(source);
+        stock.approve(address(v2), 10e18);
+        usdg.approve(address(v2), 1000e6);
+        vm.stopPrank();
+        // the FACTORY relays; the vault pulls from the SOURCE
+        vm.prank(mintingFactory);
+        v2.depositStableFor(source, 1000e6);
+        vm.prank(mintingFactory);
+        v2.depositAssetFor(source, 10e18);
+        assertEq(v2.stableBalance(), 1000e6, "the stable leg credited ALICE's safe");
+        assertEq(v2.assetBalance(), 10e18, "the asset leg credited ALICE's safe");
+
+        // anyone else (even the source itself) is refused
+        vm.prank(source);
+        vm.expectRevert(GuardVault.NotFactory.selector);
+        v2.depositStableFor(source, 1);
+        vm.prank(stranger);
+        vm.expectRevert(GuardVault.NotFactory.selector);
+        v2.depositAssetFor(source, 1);
+
+        // the owner path is untouched
+        vm.startPrank(alice);
+        usdg.approve(address(v2), 5e6);
+        v2.depositStable(5e6);
+        vm.stopPrank();
+        assertEq(v2.stableBalance(), 1005e6);
+    }
+
+    function test_NoFactory_TheForPathIsDead() public {
+        vm.prank(stranger);
+        vm.expectRevert(GuardVault.NotFactory.selector);
+        vault.depositStableFor(stranger, 1);
     }
 }

@@ -57,7 +57,14 @@ contract GuardDutyVaultTest is Test {
 
         vm.prank(alice);
         vault = new GuardVault(
-            address(stock), address(usdg), address(feed), address(adapter), address(dutyExec), address(0), POCKET
+            address(stock),
+            address(usdg),
+            address(feed),
+            address(adapter),
+            address(dutyExec),
+            address(0),
+            POCKET,
+            address(0)
         );
 
         stock.mint(alice, 1000e18);
@@ -127,8 +134,9 @@ contract GuardDutyVaultTest is Test {
         // the legacy-test compatibility pin: an EOA executor answers no
         // tariff - the meter stays silent, cash events work as before
         vm.startPrank(alice);
-        GuardVault plain =
-            new GuardVault(address(stock), address(usdg), address(feed), address(adapter), stranger, address(0), 0);
+        GuardVault plain = new GuardVault(
+            address(stock), address(usdg), address(feed), address(adapter), stranger, address(0), 0, address(0)
+        );
         usdg.approve(address(plain), 10e6);
         vm.stopPrank();
 

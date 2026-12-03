@@ -12,6 +12,7 @@ import {GasVault, IGasVault} from "../src/GasVault.sol";
 import {GuardItem} from "../src/IGuardVault.sol";
 import {OmniMockSystem} from "./mocks/OmniMockSystem.sol";
 import {MockFeed} from "./mocks/MockFeed.sol";
+import {MockERC20} from "./mocks/MockERC20.sol";
 import {IReactive} from "reactive-lib-omni/interfaces/IReactive.sol";
 import {IPayable} from "reactive-lib-omni/interfaces/IPayable.sol";
 
@@ -422,5 +423,55 @@ contract GuardSafeFactoryTest is Test {
             }
         }
         assertTrue(found, "the batched callback names the client's vault, hard-exit");
+    }
+
+    // ---------------------------------------- v3: the provision relay + import
+
+    /// @dev The completion lane's deposit seam: the door RELAYS (its
+    ///      registry vouches the vault), the VAULT pulls both legs
+    ///      directly from the source — the door never holds a wei
+    ///      (P5 byte-clean: no transit, nothing to invariant-test).
+    function test_ProvisionGuardSafe_TheDoorRelaysNeverHolds() public {
+        MockERC20 stock = new MockERC20("TSLA", 18);
+        MockERC20 stable = new MockERC20("USDG", 6);
+        GuardSafeFactory f2 = new GuardSafeFactory(address(exec), address(stable), pm, quoter);
+        f2.setSpectrumAsset(address(stock), address(feed), 3000, 60, true, 1);
+        f2.setRiskLevel(1, WARN, MID, HARD, TARGET, BAND, COOLDOWN, MAX_STALE, 48);
+
+        vm.prank(client);
+        address vault = f2.createGuardSafe(address(stock), 1);
+
+        address source = makeAddr("source"); // the finisher stand-in
+        stock.mint(source, 10e18);
+        stable.mint(source, 1000e6);
+        vm.startPrank(source);
+        stock.approve(vault, 10e18);
+        stable.approve(vault, 1000e6);
+        f2.provisionGuardSafe(vault, 1000e6, 10e18);
+        vm.stopPrank();
+
+        assertEq(GuardVault(vault).stableBalance(), 1000e6, "the stable leg landed");
+        assertEq(GuardVault(vault).assetBalance(), 10e18, "the asset leg landed");
+        assertEq(stable.balanceOf(address(f2)), 0, "P5: the door never held a wei");
+        assertEq(stock.balanceOf(address(f2)), 0, "P5: the door never held a wei");
+        assertTrue(GuardVault(vault).owner() == client, "the client owns the proceeds");
+    }
+
+    function test_ProvisionGuardSafe_UnknownVaultRefused() public {
+        vm.prank(client);
+        vm.expectRevert(GuardSafeFactory.UnknownVault.selector);
+        factory.provisionGuardSafe(makeAddr("junk"), 1, 1);
+    }
+
+    /// @dev The admission continuity when the pointers move to a new
+    ///      door generation: the owner vouches for a v1-minted vault.
+    function test_ImportVault_TheAdmissionContinuity() public {
+        address oldVault = makeAddr("oldGenerationVault");
+        assertFalse(factory.vaultKnown(oldVault));
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(GuardSafeFactory.NotOwner.selector);
+        factory.importVault(oldVault);
+        factory.importVault(oldVault);
+        assertTrue(factory.vaultKnown(oldVault));
     }
 }

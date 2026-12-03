@@ -143,8 +143,9 @@ contract GuardIntegrationTest is Test {
     /// a license to act).
     function testStrangerVault_DoorRefuses() public {
         vm.prank(alice);
-        GuardVault stranger =
-            new GuardVault(address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0), 0);
+        GuardVault stranger = new GuardVault(
+            address(stock), address(usdg), feedAddr, address(adapter), address(executor), address(0), 0, address(0)
+        );
         vm.startPrank(alice);
         stock.approve(address(stranger), 10e18);
         usdg.approve(address(stranger), 300e6);

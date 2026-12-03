@@ -4,7 +4,7 @@ pragma solidity ^0.8.29;
 import {GuardVault} from "./GuardVault.sol";
 import {UniswapV4RhSwapAdapter, IPoolManagerRh} from "./adapters/UniswapV4RhSwapAdapter.sol";
 import {IAggregatorV3} from "./IAggregatorV3.sol";
-import {IDutySource} from "./IGuardVault.sol";
+import {IDutySource, IGuardVault} from "./IGuardVault.sol";
 
 /// @title GuardSafeFactory — the client's door into the guard vertical
 ///        (D-2611-3: per-client vaults + reactive self-service onboarding)
@@ -114,6 +114,43 @@ contract GuardSafeFactory {
     ///         like the spectrum — delisting is the pause/kill-switch
     ///         surface, not list surgery).
     mapping(address => bool) public vaultKnown;
+
+    /// @notice v3 (03.12, the completion-lane merge): an owner-vouched
+    ///         import of a vault minted by a PREVIOUS door generation —
+    ///         the admission continuity when the executor's and the
+    ///         brain's factory pointers move to this door. There is no
+    ///         cryptographic provenance for v1 mints (the operator
+    ///         vouches; single-operator trust, documented); the guard
+    ///         surface itself (the immutable executor pair) is what
+    ///         keeps an imported vault honest.
+    event VaultImported(address indexed vault);
+
+    function importVault(address vault_) external onlyOwner noDelegateCall {
+        if (vault_ == address(0)) revert ZeroAddress();
+        vaultKnown[vault_] = true;
+        emit VaultImported(vault_);
+    }
+
+    /// @notice v3 (the completion-lane merge): relay a deposit into a
+    ///         vault THIS door minted, on behalf of the calling source
+    ///         (the finisher). The vault (onlyFactory) pulls the tokens
+    ///         DIRECTLY from the source — this door authorizes the call
+    ///         and never touches the money (P5 byte-clean: no transit,
+    ///         no balance, nothing to invariant-test).
+    event GuardSafeProvisioned(address indexed vault, address indexed source, uint256 stable, uint256 asset);
+
+    error UnknownVault();
+
+    function provisionGuardSafe(address vault_, uint256 stableAmount_, uint256 assetAmount_) external noDelegateCall {
+        if (!vaultKnown[vault_]) revert UnknownVault();
+        if (stableAmount_ > 0) {
+            IGuardVault(vault_).depositStableFor(msg.sender, stableAmount_);
+        }
+        if (assetAmount_ > 0) {
+            IGuardVault(vault_).depositAssetFor(msg.sender, assetAmount_);
+        }
+        emit GuardSafeProvisioned(vault_, msg.sender, stableAmount_, assetAmount_);
+    }
 
     /// @notice The onboarding event — the exact shape the brain's
     ///         GUARD_SAFE_CREATED subscription decodes. The seven
@@ -328,7 +365,7 @@ contract GuardSafeFactory {
         if (tariff == 0) revert DutyTariffUnset();
         uint256 pocket = tariff * r.gapMonths10 / 10 + 500_000;
 
-        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, client_, pocket));
+        vault = address(new GuardVault(asset_, stable, e.feed, adapter, executor, client_, pocket, address(this)));
         vaultKnown[vault] = true;
 
         // ADR-ENTRY §6: the level's share scales by the asset's

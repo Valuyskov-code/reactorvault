@@ -29,6 +29,13 @@ import {IAggregatorV3} from "./IAggregatorV3.sol";
 contract GuardVault is IGuardVault {
     address public owner;
     address public immutable executor; // the guard pair, fixed at deploy
+    /// @notice The MINTING factory (v2, ADR-ENTRY amendment 03.12): the
+    ///         only third party allowed to deposit INTO this safe on
+    ///         behalf of a source — the completion lane's single seam.
+    ///         Deposits only ADD to the owner's balances (a gift by
+    ///         construction); every withdrawal path stays owner-only.
+    ///         0 = no factory path (the direct-deploy semantics).
+    address public immutable factory;
     address public immutable asset;
     address public immutable stable;
     IAggregatorV3 public feed; // owner-rewirable (a feed proxy swap)
@@ -86,6 +93,7 @@ contract GuardVault is IGuardVault {
 
     error NotOwner();
     error NotExecutor();
+    error NotFactory();
     error ZeroAddress();
     error ZeroAmount();
     error BadParams();
@@ -102,6 +110,11 @@ contract GuardVault is IGuardVault {
 
     modifier onlyExecutor() {
         if (msg.sender != executor) revert NotExecutor();
+        _;
+    }
+
+    modifier onlyFactory() {
+        if (msg.sender != factory) revert NotFactory();
         _;
     }
 
@@ -123,7 +136,8 @@ contract GuardVault is IGuardVault {
         address swapAdapter_,
         address executor_,
         address owner_,
-        uint256 pocketWei_
+        uint256 pocketWei_,
+        address factory_
     ) {
         if (
             asset_ == address(0) || stable_ == address(0) || feed_ == address(0) || swapAdapter_ == address(0)
@@ -133,6 +147,7 @@ contract GuardVault is IGuardVault {
         }
         owner = owner_ == address(0) ? msg.sender : owner_;
         executor = executor_;
+        factory = factory_;
         asset = asset_;
         stable = stable_;
         feed = IAggregatorV3(feed_);
@@ -181,6 +196,28 @@ contract GuardVault is IGuardVault {
         if (amount_ == 0) revert ZeroAmount();
         emit Deposited(msg.sender, stable, amount_);
         if (!_pull(stable, msg.sender, amount_)) revert TransferFailed();
+        _collectFees();
+    }
+
+    /// @notice v2 (ADR-ENTRY amendment 03.12): the minting factory
+    ///         deposits on behalf of a SOURCE (the completion lane's
+    ///         finisher — the vault pulls from it, the factory never
+    ///         holds anything). Deposits only ADD to the owner's
+    ///         balances; the cash-event fee settlement runs as for any
+    ///         deposit. The known grief trade-off (disclosed): a third
+    ///         party can gift into a safe, skewing the share math
+    ///         toward a paid guard action — irrational at our fees.
+    function depositStableFor(address source_, uint256 amount_) external onlyFactory noDelegateCall {
+        if (amount_ == 0) revert ZeroAmount();
+        emit Deposited(source_, stable, amount_);
+        if (!_pull(stable, source_, amount_)) revert TransferFailed();
+        _collectFees();
+    }
+
+    function depositAssetFor(address source_, uint256 amount_) external onlyFactory noDelegateCall {
+        if (amount_ == 0) revert ZeroAmount();
+        emit Deposited(source_, asset, amount_);
+        if (!_pull(asset, source_, amount_)) revert TransferFailed();
         _collectFees();
     }
 
