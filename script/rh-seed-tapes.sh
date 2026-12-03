@@ -30,7 +30,7 @@ export PATH="$PATH:${HOME:-/root}/.foundry/bin"
 
 RPC_RH=${RH_RPC:-https://rpc.mainnet.chain.robinhood.com}
 RPC_MAIN=${MAIN_RPC:-https://mainnet-rpc.rnk.dev}
-BRAIN=${MAIN_RULES:?set MAIN_RULES (the 1597 brain)}
+BRAIN=${ENTRY_BRAIN:-${MAIN_RULES:?set MAIN_RULES or ENTRY_BRAIN (the tape target)}}
 LIVE=${RUN_LIVE:-0}
 DAYS=${SEED_DAYS:-60}
 
