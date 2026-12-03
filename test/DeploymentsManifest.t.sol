@@ -19,6 +19,7 @@ contract DeploymentsManifestTest is Test {
     uint256 constant CHAIN_SEPOLIA = 11155111;
     uint256 constant CHAIN_REACTIVE_MAIN = 1597;
     uint256 constant CHAIN_RH = 4663;
+    uint256 constant CHAIN_BASE = 8453;
 
     function setUp() public {
         json = vm.readFile("deployments.json");
@@ -122,8 +123,11 @@ contract DeploymentsManifestTest is Test {
         string memory sepolia = vm.envOr("SEPOLIA_RPC", string(""));
         string memory main = vm.envOr("MAIN_RPC", string("")); // Reactive mainnet 1597
         string memory rh = vm.envOr("RH_RPC", string("")); // Robinhood Chain 4663
-        if (bytes(lasna).length == 0 && bytes(sepolia).length == 0 && bytes(main).length == 0 && bytes(rh).length == 0)
-        {
+        string memory base = vm.envOr("BASE_RPC", string("")); // Base 8453 (the entry lane)
+        if (
+            bytes(lasna).length == 0 && bytes(sepolia).length == 0 && bytes(main).length == 0 && bytes(rh).length == 0
+                && bytes(base).length == 0
+        ) {
             vm.skip(true);
         }
 
@@ -131,13 +135,17 @@ contract DeploymentsManifestTest is Test {
         uint256 sepoliaFork;
         uint256 mainFork;
         uint256 rhFork;
+        uint256 baseFork;
         bool lasnaOn = bytes(lasna).length > 0;
         bool sepoliaOn = bytes(sepolia).length > 0;
         bool mainOn = bytes(main).length > 0;
         bool rhOn = bytes(rh).length > 0;
+        bool baseOn = bytes(base).length > 0;
         if (lasnaOn) lasnaFork = vm.createFork(lasna);
         if (sepoliaOn) sepoliaFork = vm.createFork(sepolia);
         if (mainOn) mainFork = vm.createFork(main);
+        if (rhOn) rhFork = vm.createFork(rh);
+        if (baseOn) baseFork = vm.createFork(base);
         if (rhOn) rhFork = vm.createFork(rh);
 
         uint256 n = vm.parseJsonArrayLength(json, ".contracts");
@@ -155,6 +163,9 @@ contract DeploymentsManifestTest is Test {
             } else if (chainId == CHAIN_RH) {
                 if (!rhOn) continue;
                 vm.selectFork(rhFork);
+            } else if (chainId == CHAIN_BASE) {
+                if (!baseOn) continue;
+                vm.selectFork(baseFork);
             } else {
                 continue; // unknown chain: no live check configured
             }

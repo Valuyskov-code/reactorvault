@@ -1,16 +1,31 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-/// @dev The bridge seam (ADR-ENTRY §9): the real relay (Relay / CCIP /
-///      Across — pinned by the bridge research step) sits behind this
-///      one call, fork-tested before any live wiring. EntryBase PUSHES
-///      the net tokens to the bridge first; relay() initiates the
-///      cross-chain order with the funds already in hand.
-interface IRelayBridge {
-    function relay(address token_, uint256 amount_, address recipient_, bytes calldata data_) external returns (bytes32);
+/// @dev The Across Spoke Pool seam (ADR-ENTRY §9, pinned 03.12 by the
+///      bridge research: the typed on-chain order — across-protocol/
+///      contracts, V3SpokePoolInterface.depositV3Now; the live quote
+///      Base→4663 targets this exact surface). The spoke PULLS the input
+///      from the caller (an approve is needed) and emits FundsDeposited
+///      — the origin anchor of the causal chain. `depositor` is the
+///      attribution: the account that can "speed up" the deposit and
+///      the refund-of-record on an unfilled order.
+interface IAcrossSpoke {
+    function depositV3Now(
+        address depositor,
+        address recipient,
+        address inputToken,
+        address outputToken,
+        uint256 inputAmount,
+        uint256 outputAmount,
+        uint256 destinationChainId,
+        address exclusiveRelayer,
+        uint32 fillDeadlineOffset,
+        uint32 exclusivityParameter,
+        bytes calldata message
+    ) external payable;
 }
 
-/// @dev USDC slice: permit (the one signature) + the two moves.
+/// @dev USDC slice: permit (the one signature) + the three moves.
 interface IERC20PermitUsdc {
     function permit(
         address owner_,
@@ -21,6 +36,7 @@ interface IERC20PermitUsdc {
         bytes32 r_,
         bytes32 s_
     ) external;
+    function approve(address spender_, uint256 amount_) external returns (bool);
     function transferFrom(address from_, address to_, uint256 amount_) external returns (bool);
     function transfer(address to_, uint256 amount_) external returns (bool);
     function balanceOf(address who_) external view returns (uint256);
@@ -29,27 +45,46 @@ interface IERC20PermitUsdc {
 /// @title EntryBase — the client's ONE signature (ADR-ENTRY §1/§9).
 ///
 ///      The client signs a USDC permit off-chain and calls enter() with
-///      {amount, level, recipient}: this contract pulls the USDC, takes
-///      the entry fee (BEFORE conversion — the registry decision), and
-///      hands the net to the bridge in the SAME transaction. The
+///      {level, amount, minOut}: this contract pulls the USDC, takes the
+///      entry fee (BEFORE conversion — the registry decision), and hands
+///      the NET to the Across Spoke Pool in the SAME transaction — as a
+///      typed, fully on-chain order (the ERC-7683-era deposit). The
 ///      principal never rests here: the only value that ever sits in
 ///      this contract is the collected fees (P5 — a privilege may never
-///      hold client funds). The relay's recipient is chosen by the
-///      client: their own destination-chain address, or a completion
-///      contract that finishes the entry (the basket creation).
+///      hold client funds), and it never rests anywhere else ours either:
+///      the spoke's audited escrow holds it while fillers race (~1s
+///      measured). The recipient is ENFORCED to be the signer's own
+///      address — no quote, frontend or operator can reroute the money.
+///      An unfilled order expires at the fill deadline and the recovery
+///      rights (speedUpDeposit) belong to the depositor of record —
+///      the client, not us.
 ///
 ///      The KYC line (the registry): production-grade gating is out of
 ///      scope for the hackathon window; the contract enforces the
-///      product constants only — the $10 minimum and the 5% fee cap.
+///      product constants only — the $10 minimum, the 5% fee cap and
+///      the 1% slippage floor.
 contract EntryBase {
     /// @notice The entry fee ceiling: 5% — an owner can never set more.
     uint256 public constant FEE_CAP_BPS = 500;
     /// @notice The minimum contribution: $10 (the product constant).
     uint256 public constant ENTRY_MIN = 10e6;
+    /// @notice The fill deadline offset: 2 hours (the live Across quote
+    ///         03.12: fillDeadline − quoteTimestamp = 7 200 s exactly).
+    uint32 public constant FILL_DEADLINE_OFFSET = 7200;
+    /// @notice The slippage floor: minOut must be ≥ 99% of the net.
+    ///         The measured stable-route cost is 0.12% on $10 (the live
+    ///         quote 03.12) — 8× headroom, while a robbed quote (a
+    ///         near-zero floor) can never strip the client.
+    uint256 public constant MIN_OUT_FLOOR_BPS = 9900;
 
     address public owner;
     IERC20PermitUsdc public immutable usdc;
-    IRelayBridge public immutable bridge;
+    IAcrossSpoke public immutable spoke;
+    /// @notice The destination-chain stable the client receives (USDG
+    ///         on 4663) — pinned, a quote cannot substitute it.
+    address public immutable usdg;
+    /// @notice The destination chain id (4663) — pinned.
+    uint256 public immutable destinationChainId;
 
     /// @notice The entry fee, in bps of the contribution, taken before
     ///         conversion. Registry: "плата до конвертации".
@@ -58,13 +93,14 @@ contract EntryBase {
     ///         usdc.balanceOf(this) == feesCollected, always.
     uint256 public feesCollected;
 
-    event EntryOrdered(address indexed client, uint8 indexed level, uint256 amountNet, uint256 fee, address recipient);
+    event EntryOrdered(address indexed client, uint8 indexed level, uint256 amountNet, uint256 fee, uint256 minOut);
     event FeeBpsSet(uint256 oldBps, uint256 newBps);
     event FeesWithdrawn(address indexed to, uint256 amount);
 
     error NotOwner();
     error TooSmall();
     error BadFee();
+    error BadMinOut();
     error ZeroAddress();
 
     modifier onlyOwner() {
@@ -72,12 +108,15 @@ contract EntryBase {
         _;
     }
 
-    constructor(address usdc_, address bridge_, uint256 feeBps_) {
-        if (usdc_ == address(0) || bridge_ == address(0)) revert ZeroAddress();
+    constructor(address usdc_, address spoke_, address usdg_, uint256 destinationChainId_, uint256 feeBps_) {
+        if (usdc_ == address(0) || spoke_ == address(0) || usdg_ == address(0)) revert ZeroAddress();
+        if (destinationChainId_ == 0) revert ZeroAddress();
         if (feeBps_ > FEE_CAP_BPS) revert BadFee();
         owner = msg.sender;
         usdc = IERC20PermitUsdc(usdc_);
-        bridge = IRelayBridge(bridge_);
+        spoke = IAcrossSpoke(spoke_);
+        usdg = usdg_;
+        destinationChainId = destinationChainId_;
         feeBps = feeBps_;
     }
 
@@ -89,31 +128,42 @@ contract EntryBase {
 
     /// @notice The one-signature entry: the client's signed permit
     ///         travels as (v, r, s); the calldata itself carries the
-    ///         {amount, level, recipient} choices. The fee is carved
-    ///         first, the net goes to the bridge, the causal event
-    ///         (P9) precedes the external call.
-    function enter(
-        uint8 level_,
-        uint256 amount_,
-        address recipient_,
-        uint256 deadline_,
-        uint8 v_,
-        bytes32 r_,
-        bytes32 s_
-    ) external returns (bytes32 bridgeRef) {
+    ///         {level, amount, minOut} choices. The fee is carved first,
+    ///         the net is deposited with Across in the same tx, and the
+    ///         causal event (P9) precedes the external calls. The
+    ///         recipient is always the signer — the money can only
+    ///         travel to the client's own address on the destination
+    ///         chain.
+    function enter(uint8 level_, uint256 amount_, uint256 minOut_, uint256 deadline_, uint8 v_, bytes32 r_, bytes32 s_)
+        external
+    {
         if (amount_ < ENTRY_MIN) revert TooSmall();
-        if (recipient_ == address(0)) revert ZeroAddress();
         address client = msg.sender;
         usdc.permit(client, address(this), amount_, deadline_, v_, r_, s_);
         usdc.transferFrom(client, address(this), amount_);
         uint256 fee = amount_ * feeBps / 10_000;
         feesCollected += fee;
         uint256 net = amount_ - fee;
-        // P9: the causal event precedes the external bridge calls.
-        emit EntryOrdered(client, level_, net, fee, recipient_);
-        usdc.transfer(address(bridge), net);
-        bridgeRef = bridge.relay(address(usdc), net, recipient_, abi.encodePacked(level_));
-        return bridgeRef;
+        if (minOut_ * 10_000 < net * MIN_OUT_FLOOR_BPS) revert BadMinOut();
+        // P9: the causal event precedes the external spoke calls.
+        emit EntryOrdered(client, level_, net, fee, minOut_);
+        // The typed on-chain order: everything binding — who, to whom
+        // (the signer), what, how much at the floor, which chain, until
+        // when — is a plain word in this calldata, public on Base.
+        usdc.approve(address(spoke), net);
+        spoke.depositV3Now(
+            client, // depositor of record: the client's speedUp/refund rights
+            client, // recipient: ENFORCED to the signer — never reroutable
+            address(usdc),
+            usdg,
+            net,
+            minOut_,
+            destinationChainId,
+            address(0), // no exclusive relayer
+            FILL_DEADLINE_OFFSET,
+            0, // no exclusivity period: every filler races from block one
+            "" // no cross-chain message: the basket completion is [revisit]
+        );
     }
 
     /// @notice The owner's only money path: the collected fees.

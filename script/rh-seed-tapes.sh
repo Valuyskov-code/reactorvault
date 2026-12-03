@@ -10,8 +10,13 @@
 # day, missed days = no bar — the Donchian trading-day semantics).
 #
 # REHEARSAL FIRST (the W3 canon): without RUN_LIVE=1 the script only
-# READS (rounds, bars) and ECHOES the seedTape call. The live run is
-# a separate decision.
+# READS (rounds, bars) and ECHOES the seedTape call. The live run is a
+# separate decision.
+#
+# IDEMPOTENT RE-RUNS: a feed the brain already holds a tape for is
+# SKIPPED (tapeBarsOf check — the contract itself refuses a re-seed,
+# the skip makes a re-run after a mid-way failure safe); a failed send
+# is reported in the SEED FAILURES summary and does not stop the rest.
 #
 # Usage:   rh-seed-tapes.sh [feedProxy ...]   (default: the 9 spectrum
 #          feeds with their measured proxies)
@@ -45,6 +50,7 @@ FEEDS=(
 )
 [ $# -gt 0 ] && FEEDS=("$@")
 
+FAILED=""
 for row in "${FEEDS[@]}"; do
   read -r ticker emitter proxy <<<"$row"
   echo "== $ticker: walking rounds back $DAYS days =="
@@ -98,13 +104,30 @@ PY
     echo "   only $NBARS bars — skipping (too short to matter)"
     rm -f "$BARS"; continue
   fi
+  # script-level idempotence: the brain already holding a tape → skip
+  # (the contract refuses a re-seed; the skip makes re-runs safe)
+  HELD=$(cast call "$BRAIN" 'tapeBarsOf(uint256,address)(uint256)' 4663 "$emitter" \
+    --rpc-url "$RPC_MAIN" 2>/dev/null | awk '{print $1}' || true)
+  if [ "${HELD:-0}" -gt 0 ] 2>/dev/null; then
+    echo "   SKIP: the brain already holds a ${HELD}-bar tape"
+    rm -f "$BARS"; continue
+  fi
   ARGS=$(tr '\n' ' ' < "$BARS")
   if [ "$LIVE" = "1" ]; then
-    cast send "$BRAIN" 'seedTape(uint256,address,uint256[])' 4663 "$emitter" "[$ARGS]" \
-      --private-key "$DEPLOYER_PRIVATE_KEY" --rpc-url "$RPC_MAIN"
-    echo "   SEEDED: $NBARS bars (last stays open)"
+    if cast send "$BRAIN" 'seedTape(uint256,address,uint256[])' 4663 "$emitter" "[$ARGS]" \
+      --private-key "$DEPLOYER_PRIVATE_KEY" --rpc-url "$RPC_MAIN" >/dev/null 2>&1; then
+      echo "   SEEDED: $NBARS bars (last stays open)"
+    else
+      echo "   ⚠ $ticker: seed FAILED (send error) — re-run the script; seeded feeds are skipped"
+      FAILED="$FAILED $ticker"
+    fi
   else
     echo "   REHEARSAL: seedTape(4663, $emitter, [$NBARS words]) — add RUN_LIVE=1 to send"
   fi
   rm -f "$BARS"
 done
+
+if [ -n "$FAILED" ]; then
+  echo "SEED FAILURES:$FAILED — re-run script/rh-seed-tapes.sh (idempotent)"
+  exit 1
+fi
