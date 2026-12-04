@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReactorVault — the on-chain risk guard for tokenized equities</title>
+<meta name="description" content="You set the boundaries. The contract never sleeps. A non-custodial risk guard for tokenized equities on Robinhood Chain, built on Reactive Network.">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #2d333b; --ink: #e6edf3;
+    --dim: #8b949e; --acc: #58a6ff; --ok: #3fb950; --warn: #d29922; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--acc); text-decoration: none; } a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 44px; letter-spacing: -1px; line-height: 1.1; }
+  h1 .r { color: var(--acc); }
+  .tag { margin-top: 18px; font-size: 20px; color: var(--dim); max-width: 720px; }
+  .tag b { color: var(--ink); font-weight: 600; }
+  section { padding: 48px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 22px; margin-bottom: 20px; letter-spacing: .3px; }
+  h2 .n { color: var(--dim); font-family: var(--mono); font-size: 14px; margin-right: 10px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  .card h3 { font-size: 15px; color: var(--acc); margin-bottom: 10px; }
+  .card p { font-size: 14px; color: var(--dim); }
+  .card p b { color: var(--ink); font-weight: 600; }
+  /* the causal tape */
+  .tape { font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .tape .row { display: grid; grid-template-columns: 92px 170px 1fr; border-bottom: 1px solid var(--line); }
+  .tape .row:last-child { border-bottom: none; }
+  .tape .row > div { padding: 10px 14px; }
+  .tape .chain { color: var(--dim); border-right: 1px solid var(--line); }
+  .tape .ev { color: var(--ok); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tape .note { color: var(--dim); }
+  .tape .note a { font-family: var(--mono); font-size: 12px; }
+  .tape .note .hash { color: var(--acc); }
+  .note .tx { color: var(--dim); font-size: 11px; display: block; margin-top: 2px; }
+  .numgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  .num .v { font-size: 30px; font-family: var(--mono); color: var(--ink); }
+  .num .l { font-size: 13px; color: var(--dim); margin-top: 4px; }
+  footer { padding: 40px 0 60px; color: var(--dim); font-size: 14px; }
+  footer .links a { margin-right: 18px; }
+  .fine { font-size: 12px; margin-top: 16px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Reactor<span class="r">Vault</span></h1>
+    <p class="tag">The on-chain risk guard for tokenized equities.
+    <b>You set the boundaries — the contract never sleeps.</b>
+    Tokenized stocks trade around the clock while the reference market
+    sleeps; a position needs a guard that does not blink.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2><span class="n">00</span>Why on-chain enforcement</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>The boundary lives in a contract</h3>
+        <p>Machines already move funds around the clock. A boundary that
+        lives in a dashboard is a suggestion; a boundary that lives in a
+        <b>contract is a guarantee</b>. The guard's drawdown floor,
+        concentration cap and stale-feed pause are enforced code — the
+        <a href="https://ethereum.org/en/ai-agents/" target="_blank" rel="noopener">programmatic-constraints approach</a>
+        Ethereum Foundation describes for the age of autonomous agents.</p>
+      </div>
+      <div class="card">
+        <h3>Reactive, not polled</h3>
+        <p>A <b>reactive contract</b> on Reactive Network subscribes to the
+        price feeds' own events and fires a callback the moment a rung is
+        crossed. The measured round trip below — the price event on
+        Robinhood Chain, the reaction on Reactive, the enforcement back on
+        Robinhood — is <b>11 blocks (~1.1 s)</b> end to end.</p>
+      </div>
+      <div class="card">
+        <h3>Non-custodial, always exitable</h3>
+        <p>The client's money sits in the client's own safe; the guard
+        trims, it never traps. <b>withdrawAll</b> was exercised live twice
+        (02.12 family #4, 04.12 family #5) — the exit is the invariant,
+        proven with transaction receipts, not promises.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="n">01</span>The tape — a causal chain, not a dashboard</h2>
+    <p style="color:var(--dim); font-size:14px; margin-bottom:16px">
+    Every row below is a real transaction from the live mainnet stand
+    (Reactive 1597 + Robinhood Chain 4663 + Base 8453). Cause on the left,
+    effect below it: the entry circle of 03.12, the exit circle of 04.12.
+    Source: <span style="font-family:var(--mono)"><a href="tape.json">tape.json</a></span> —
+    refreshed from the chains by <span style="font-family:var(--mono)">script/showcase-tape.sh</span>.</p>
+    <div class="tape" id="tape">
+      <div class="row"><div class="chain">loading…</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="n">02</span>How the guard thinks</h2>
+    <div class="cols">
+      <div class="card"><h3>The brain computes WHEN</h3>
+        <p>Per-client rules keyed by (chain, feed); the anchor is
+        <b>max(entry, high-water mark)</b> with warn → trim, mid → exit
+        half, hard → exit all. Windows are <b>strict Donchian channels</b>
+        seeded from the feed's own on-chain history — chain-only inputs,
+        zero operator arithmetic. A stale feed pauses the rule; a fresh
+        answer resumes it.</p></div>
+      <div class="card"><h3>The executor verifies NOW</h3>
+        <p>At delivery it re-checks the <b>live feed answer, freshness,
+        pause flag and the exit bound</b>. A recovered price is a quiet
+        skip, not a paid panic.</p></div>
+      <div class="card"><h3>The safe decides HOW MUCH</h3>
+        <p><b>GuardVault</b>, the two-sided safe (stock + stable, real
+        decimals): band no-ops, bounded swaps with a minOut slippage
+        guard, the exit always works.</p></div>
+      <div class="card"><h3>One signature to enter</h3>
+        <p>USDC on Base, one permit + a typed cross-chain order — the lane
+        ranks, buys and funds the client's own safes autonomously
+        (proven live: the 03.12 circle in the tape).</p></div>
+      <div class="card"><h3>It keeps itself alive</h3>
+        <p>A watchdog patrols on a cron tick and a fuel depot feeds every
+        reactive contract by <b>real reserves-minus-debt numbers</b> —
+        the "set it and forget it" question answered with a live
+        horizon, not a hope.</p></div>
+      <div class="card"><h3>Honest numbers</h3>
+        <p>Ladder presets were validated on 5 years of daily closes, 27
+        ticker × level pairs: drawdowns cut by 29 points on average, the
+        cost of protection is visible, frequencies are sane (median
+        3–4 exits a year). Backtest, disclosed as such.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="n">03</span>Measured, not modeled</h2>
+    <div class="numgrid">
+      <div class="num"><div class="v">1.1 s</div><div class="l">cross-chain round trip: fill → plan (11 blocks, live 03.12)</div></div>
+      <div class="num"><div class="v">$24.8</div><div class="l">live capital round trip: 4 withdrawals + 6 swaps, all status 1</div></div>
+      <div class="num"><div class="v">0.06%</div><div class="l">measured slippage on the surplus conversion leg</div></div>
+      <div class="num"><div class="v">2</div><div class="l">guard families live on mainnet (drawdown exits exercised on the ladder stand)</div></div>
+      <div class="num"><div class="v">27</div><div class="l">ticker × level pairs validated on 5 years of history</div></div>
+      <div class="num"><div class="v">2.5/day</div><div class="l">REACT burn of the whole live family — a ~7-day depot horizon at demo scale</div></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/grottnov/reactorvault">repository</a>
+      <a href="https://github.com/grottnov/reactorvault/blob/main/deployments.json">deployments.json — the machine map</a>
+      <a href="https://reactscan.io">Reactscan</a>
+      <a href="https://robinhoodchain.blockscout.com">Blockscout (4663)</a>
+    </div>
+    <p class="fine">Built for the Reactive Omni Buildathon, track "Set It and Forget It".
+    Reactive mainnet + Robinhood Chain + Base. Demo-scale funds, unaudited
+    contracts — see the repository README for the honest fine print. MIT.</p>
+  </div>
+</footer>
+
+<script>
+const EXPL = {
+  "Base": "https://base.blockscout.com/tx/",
+  "4663": "https://robinhoodchain.blockscout.com/tx/",
+  "1597": "https://reactscan.io/tx/"
+};
+fetch('tape.json').then(r => r.json()).then(d => {
+  const el = document.getElementById('tape');
+  el.innerHTML = d.rows.map(r => {
+    const short = r.tx.slice(0, 12) + '…';
+    return `<div class="row">
+      <div class="chain">${r.chain} · ${r.ts.slice(5)}</div>
+      <div class="ev">${r.event}</div>
+      <div class="note">${r.note}
+        <a href="${EXPL[r.chain] || '#'}${r.tx}" target="_blank" rel="noopener" class="tx"><span class="hash">${short}</span> ${r.chain} explorer ↗</a>
+      </div></div>`;
+  }).join('');
+}).catch(() => {
+  document.getElementById('tape').innerHTML =
+    '<div class="row"><div class="chain">tape.json unreachable — see the repository</div></div>';
+});
+</script>
+</body>
+</html>

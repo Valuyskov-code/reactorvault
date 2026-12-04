@@ -34,8 +34,40 @@ The guard slice reuses the platform's chassis on the equity chain:
   official Chainlink RDD with the Robinhood asset registry and
   live-verifies every pair on 4663.
 
-The 4663 mainnet stand (Reactive 1597 brain + Robinhood executor and
-safes) is the next step — see `deployments.json` ("main").
+**The 4663 mainnet stand is LIVE (since 01.12):** the Reactive 1597
+brain, the 4663 executor, the v3 door and the client guard safes,
+plus the keep-alive pair (watchdog + fuel depot) — every address in
+`deployments.json` ("main"), kept honest by the manifest test with
+live RPC cross-checks.
+
+## One-signature entry, autonomous completion (live 03.12)
+
+A retail client's whole path is one signature away:
+
+1. **Base, one signature** — `EntryBase.enter()` pulls the client's
+   USDC via permit, carves a flat fee, and places a typed Across
+   order whose recipient is the finisher and whose message carries
+   `(client, risk level)`.
+2. **4663, composable fill** — the spoke delivers the fill to the
+   finisher (`CapitalArrived`), the client's USDG credit.
+3. **1597, reactive** — the entry brain orders the rank callback; the
+   rank reads the strict Donchian windows off its seeded day tapes
+   (chain-only inputs, zero operator arithmetic) and picks the
+   top-N assets.
+4. **4663, the seats** — the finisher creates client-owned guard
+   safes through the door, buys the picked assets, deposits both
+   legs; one seat per callback plus a permissionless `step()` crank
+   (idempotent, `SeatDone` cuts duplicates).
+5. **The exit always works** — `withdrawAll` on the client's own
+   safe, client key only.
+
+Proven live 03.12 (client-2, $12.25 in): fill → rank → 2 seats
+(AAPL+SPY) with the plan landing **11 blocks (~1.1 s) after the
+fill's capital arrival event**; and 04.12: the same client's
+withdrawAll round-trip — 4 safes, every leg green. The lane v2
+(04.12, brain-2/finisher-2/EntryBase v2c) ships the seat-count fix
+(`23ed04e`) — the count rides in the event DATA, not an indexed
+topic — and the $10 re-entry runs through it.
 
 ## The chassis: how it works (C4 container view)
 
@@ -135,13 +167,46 @@ through the pool adapter. The alarm-clock rule (cron, daily cooldown)
 re-checks rates locally at execution time and moves capital only above
 a 1% APY spread.
 
-## Quickstart (an hour, testnet from zero)
+## Quickstart (the live mainnet family, an hour from zero)
+
+The trail the demo family walked — every script is self-documenting,
+rehearsal-first (no `RUN_LIVE=1` → read-only echo), and idempotent:
+
+```bash
+git clone --recurse-submodules https://github.com/grottnov/reactorvault
+cd reactorvault
+forge build && forge test        # 378 tests, no RPC keys required
+
+# Fund the deployer EOA: REACT on 1597 (mainnet faucet/exchange),
+# ETH on 4663 and Base. Key in the secret store, env is transport:
+export DEPLOYER_PRIVATE_KEY=$(cat ~/.secrets/deployer)
+
+# 1. The guard family: brain (1597) + executor + door + chassis (4663)
+script/deploy-guard-main.sh
+# 2. The keep-alive pair: watchdog + fuel depot (1597), the depot's
+#    wards feed the brain by real numbers (reserves − debts)
+script/deploy-guard-keepers.sh
+# 3. The entry lane: finisher (4663) + brain-2 (1597, nonce latch) +
+#    EntryBase (Base). No bootstrap — the depot ward feeds brain-2
+script/deploy-entry-completion2.sh
+# 4. Seed the day tapes (the rank's strict windows; idempotent)
+RUN_LIVE=1 ENTRY_BRAIN=<brain-2> script/rh-seed-tapes.sh
+
+# 5. A client enters: USDC on Base, one signature (permit + typed
+#    Across order) — the lane completes into guard safes on 4663
+# 6. The exit: withdrawAll on the client's own safe, client key only
+```
+
+Health: `script/main-sensor.sh` (GREEN/RED by real numbers, every
+threshold is a measured burn or a wired policy). Live cross-check of
+the whole manifest: `MAIN_RPC=… RH_RPC=… BASE_RPC=… forge test
+--match-contract DeploymentsManifestTest`.
+
+## The testnet stand (an hour, from zero)
 
 ```bash
 # 1. Build and test (Foundry; unit + invariant suites, no RPC needed)
-git clone --recurse-submodules https://github.com/grottnnov/reactorvault
-cd reactorvault
-forge build && forge test          # 190 passed offline + 7 RPC-gated live checks
+forge build && forge test          # 378 tests offline + 7 RPC-gated live checks
 SEPOLIA_RPC_URL=… forge test --match-path 'test/fork/*'   # fork suite vs live Sepolia (optional)
 LASNA_RPC=… SEPOLIA_RPC=… forge test --match-contract DeploymentsManifestTest   # manifest vs live chains
 
@@ -213,7 +278,39 @@ rebalance delivered by the live callback proxy).
   fee up to 25% (paid to the protocol, not us) — a documented property
   of the singleton we accept on the testnet.
 
+## Live numbers (measured, not modeled)
+
+- **The completion lane's latency (03.12, live):** the client's
+  capital arrived → the entry plan landed **11 blocks (~1.1 s)
+  later** — a cross-chain round trip (4663 event → 1597 react → 4663
+  callback) measured off the actual receipts.
+- **The capital round trip (04.12, live):** two clients, $24.8
+  total — withdrawAll from 4 guard safes, 6 adapter swaps, the
+  surplus converted to ETH — **every leg status 1, total friction
+  ≈ $0.5** (swap slippage on the surplus leg measured at 0.06%).
+- **The exit is the invariant:** every safe's `withdrawAll` was
+  exercised live on 02.12 (family #4) and again on 04.12 (family #5)
+  — the money always comes out, the guard only ever trims.
+- **Ladder presets (backtest, disclosed):** 5 years of daily closes,
+  9 tickers, 27 (ticker × level) pairs — the tightest preset cuts
+  max drawdown of the wildest names by 60+ points at a visible
+  cost (details: the measured drawdown/cost tables in the ladder
+  validation dossier). Frequency is sane: median 3–4 exits a year.
+- **The keep-alive economics (live):** the family burns ~2.5
+  REACT/day; the depot holds 10 REACT and feeds wards by real
+  `reserves − debts` numbers — horizon ≈ 7 days at demo scale,
+  refuel is a one-transaction top-up.
+
 ## Status & roadmap
+
+- [x] Mainnet family #5 (1597 + 4663, live since 03.12): the trend
+      core (Turtle/Donchian windows), the duty tariff, the band door
+      v3, 4 client guard seats armed by reactive onboarding, the
+      keep-alive pair (watchdog + depot) on real-number feeding
+- [x] The one-signature entry lane (live 03.12, v2 on 04.12): the
+      full client circle — enter on Base, complete on 4663, exit by
+      client key — proven twice with real money ($12.25 and the
+      $24.8 round trip); lane v2 ships the seat-count fix
 
 - [x] W2: full family live on Lasna testnet + Sepolia, end-to-end
       deposit→reaction cycle, auto-faucet primed (first live cron feed

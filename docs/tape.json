@@ -1,0 +1,54 @@
+{
+ "generated": "2026-12-04T12:29:08Z",
+ "rows": [
+  {
+   "ts": "2026-12-03",
+   "chain": "Base",
+   "event": "EntryOrdered",
+   "tx": "0x94acaab152ad2d2a1eebcce4ad6e90aaa9f2a8d7c76321630003e910781f6ea6",
+   "note": "ONE signature: the client's USDC permit pulled, a typed Across order placed (recipient = finisher, message = (client, level))"
+  },
+  {
+   "ts": "2026-12-03",
+   "chain": "4663",
+   "event": "CapitalArrived",
+   "tx": "0x96e848b3b9419d25a20cd187aa970c064032e9115726324dcc088590e9bb9aa1",
+   "note": "the spoke delivers the fill to the finisher - the client's USDG credit, block 129169537"
+  },
+  {
+   "ts": "2026-12-03",
+   "chain": "1597",
+   "event": "PlanOrdered",
+   "tx": "0x51a740a0c1a8bae23ec3567844dbe5d89fd0bcfb8c7ca86d6bb20ee6f29f7844",
+   "note": "the entry brain REACTS to the arrival - a cross-chain reaction ordered, block 11288270"
+  },
+  {
+   "ts": "2026-12-03",
+   "chain": "4663",
+   "event": "EntryPlanned",
+   "tx": "0x63449b0a1b87328b666e288cd6988d530ff5d8efa97876077325c2c18c72aea1",
+   "note": "11 blocks (~1.1 s) after the capital arrived: the rank picked AAPL+SPY, 2 seats, block 129169548"
+  },
+  {
+   "ts": "2026-12-03",
+   "chain": "1597",
+   "event": "SeatsOrdered",
+   "tx": "0x957a82b13da68e3479b126102d71f0f9faa0a410b8eee1a48d4f9d7b015b363a",
+   "note": "the brain orders the seat callbacks, block 11288272"
+  },
+  {
+   "ts": "2026-12-03",
+   "chain": "4663",
+   "event": "SeatCompleted x2",
+   "tx": "0xd14310d98f619e6fd1d9b13e8ea9d632072ed4cc1ddff0d17482a2bca127f1fd",
+   "note": "client-owned vaults funded (AAPL+SPY): the door bought, both legs deposited; the second seat by the client's own crank"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "Withdrawn x4",
+   "tx": "0xe6f5ffe990f4e873a7d51f8370b7713614c5fdca6cc84478cbc326bb97c008e5",
+   "note": "THE EXIT, exercised live: both clients withdrew all 4 guard safes - $24.8 round trip, every leg status 1"
+  }
+ ]
+}
