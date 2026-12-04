@@ -278,6 +278,22 @@ rebalance delivered by the live callback proxy).
   fee up to 25% (paid to the protocol, not us) — a documented property
   of the singleton we accept on the testnet.
 
+## The keep-alive economics (live)
+
+The inner loop is autonomous on chain: the depot (ReliefFund) feeds
+every ward by real `reserves − debts` numbers, the watchdog patrols on
+a cron tick. The **outer loop** — turning the operator's USDC float
+into fuel before the horizon bites — closed live 04.12: the measured
+full path (USDC → wREACT on Uniswap v4 → the Reactive Token Portal →
+native REACT at the depot) ran as a real transaction: **$1.56 became
+842.85 REACT, a year of family burn**. The autonomous version is the
+`RefuelConverter` (1597: one ear on the depot's horizon) +
+`RefuelBuyer` (Base: the PoolManager swap + the portal hop) pair —
+the depot refills itself before the burn cap bites. Measured burn:
+~2.5 REACT/day for the whole live family; at the current REACT price
+that is ~$0.13/month — the $0.15/seat duty tariff covers it at two
+seats, so the demo stand is already self-sustaining.
+
 ## Live numbers (measured, not modeled)
 
 - **The completion lane's latency (03.12, live):** the client's

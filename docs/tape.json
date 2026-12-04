@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T13:03:31Z",
+ "generated": "2026-12-04T14:51:52Z",
  "rows": [
   {
    "ts": "2026-12-03",
@@ -98,6 +98,27 @@
    "event": "SeatCompleted x2",
    "tx": "0x63fde8f3f968b9e45ff33ecc76e2db65600bf0623a8afa051c3c9feab1aa8955",
    "note": "FULLY AUTONOMOUS: the callbacks delivered (+8 and +13 blocks after the plan), client-2's vaults funded and armed - no crank, no hands"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "Base",
+   "event": "FuelBought",
+   "tx": "0xacf57b2d23ddadc38bc5b3a86fbf3bcbd4c18651ea3fbeb406d20b1ee7f1e4f1",
+   "note": "THE OUTER LOOP, live: $1.56 of the operational float bought 842.85 wREACT in the Uniswap v4 REACT/USDC pool"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "Base",
+   "event": "PortalBridge",
+   "tx": "0x75f0e208d8c106293cd1f43d92972e46556b907e9b61312ecfb942e31d787864",
+   "note": "the Reactive Token Portal hop: wREACT in, native REACT out on 1597"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "1597",
+   "event": "DepotRefilled",
+   "tx": "0x75f0e208d8c106293cd1f43d92972e46556b907e9b61312ecfb942e31d787864",
+   "note": "the depot: 7.35 -> 850.20 REACT (~a year of family burn). Set it and forget it: the fuel loop is closed - RefuelConverter + RefuelBuyer automate this hop"
   }
  ]
 }
