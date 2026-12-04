@@ -418,7 +418,7 @@
    "name": "RefuelConverter",
    "role": "the auto-faucet brain (reactive)",
    "chainId": 1597,
-   "address": "0x6bdC5C3fF37e0aEC26072fB98061ff4EA141d962",
+   "address": "0x846aE533E02E98c55a1405Fc33975076d1650ACb",
    "generation": "main",
    "status": "live",
    "description": "The outer fuel loop's brain (04.12): one ear on the depot's HorizonAlert (1597); when the horizon level crosses the trigger it orders the Base buyer to convert the USDC float into native REACT and land it back at the depot. Level-gated, duplicate-tick cooldown (the 11.11 deadlock lesson), owner decommission/coverDebt.",
@@ -428,10 +428,10 @@
    "name": "RefuelBuyer",
    "role": "the auto-faucet hand (Base)",
    "chainId": 8453,
-   "address": "0x8D5e5EdCEf7b016c74131CcD0F58D2dd3C708D19",
+   "address": "0xe9393939bCa7d559077c8F8835F600b38e959747",
    "generation": "main",
    "status": "live",
-   "description": "The outer fuel loop's hand on Base (04.12, nonce-latched to the converter): on the converter's order (or the owner's hand) converts the USDC float into wREACT directly through the Uniswap v4 PoolManager (no router, no Permit2 seam) and bridges it via the Reactive Token Portal - native REACT lands at the depot on 1597. The bridge fee rides the same-block invariant (block.basefee x gas_fee(), multiplier 1). The purchase path is proven live by the 04.12 probe ($1.56 -> 842.85 REACT).",
+   "description": "The outer fuel loop's hand on Base (04.12, live-proven): converts the USDC float into wREACT directly through the Uniswap v4 PoolManager (sync-transfer-settle, no router, no Permit2 seam) and bridges it via the Reactive Token Portal - native REACT lands at the depot on 1597. The live run 0x0472bfd7…: $2 of float -> 1135 wREACT -> 1965.9 REACT at the depot. The bridge fee rides the same-block invariant (block.basefee x gas_fee(), multiplier 1).",
    "semantics": "depot()"
   }
  ],
