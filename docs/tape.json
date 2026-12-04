@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T12:29:08Z",
+ "generated": "2026-12-04T13:03:31Z",
  "rows": [
   {
    "ts": "2026-12-03",
@@ -13,35 +13,35 @@
    "chain": "4663",
    "event": "CapitalArrived",
    "tx": "0x96e848b3b9419d25a20cd187aa970c064032e9115726324dcc088590e9bb9aa1",
-   "note": "the spoke delivers the fill to the finisher - the client's USDG credit, block 129169537"
+   "note": "the spoke delivers the fill to the finisher - the client's USDG credit"
   },
   {
    "ts": "2026-12-03",
    "chain": "1597",
    "event": "PlanOrdered",
    "tx": "0x51a740a0c1a8bae23ec3567844dbe5d89fd0bcfb8c7ca86d6bb20ee6f29f7844",
-   "note": "the entry brain REACTS to the arrival - a cross-chain reaction ordered, block 11288270"
+   "note": "the entry brain REACTS to the arrival - a cross-chain reaction ordered"
   },
   {
    "ts": "2026-12-03",
    "chain": "4663",
    "event": "EntryPlanned",
    "tx": "0x63449b0a1b87328b666e288cd6988d530ff5d8efa97876077325c2c18c72aea1",
-   "note": "11 blocks (~1.1 s) after the capital arrived: the rank picked AAPL+SPY, 2 seats, block 129169548"
+   "note": "11 blocks (~1.1 s) after the capital arrived: the rank picked AAPL+SPY, 2 seats"
   },
   {
    "ts": "2026-12-03",
    "chain": "1597",
    "event": "SeatsOrdered",
    "tx": "0x957a82b13da68e3479b126102d71f0f9faa0a410b8eee1a48d4f9d7b015b363a",
-   "note": "the brain orders the seat callbacks, block 11288272"
+   "note": "the brain orders the seat callbacks"
   },
   {
    "ts": "2026-12-03",
    "chain": "4663",
    "event": "SeatCompleted x2",
    "tx": "0xd14310d98f619e6fd1d9b13e8ea9d632072ed4cc1ddff0d17482a2bca127f1fd",
-   "note": "client-owned vaults funded (AAPL+SPY): the door bought, both legs deposited; the second seat by the client's own crank"
+   "note": "client-owned vaults funded (AAPL+SPY): the door bought, both legs deposited"
   },
   {
    "ts": "2026-12-04",
@@ -49,6 +49,55 @@
    "event": "Withdrawn x4",
    "tx": "0xe6f5ffe990f4e873a7d51f8370b7713614c5fdca6cc84478cbc326bb97c008e5",
    "note": "THE EXIT, exercised live: both clients withdrew all 4 guard safes - $24.8 round trip, every leg status 1"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "CapitalArrived",
+   "tx": "0x669215d65fce23c91fe8d91ab5e8e57313121d24b4f3b37501d4fba6322969b5",
+   "note": "the $10 re-entry: client-1's fill lands in finisher-2 (the fix redeploy lane)"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "1597",
+   "event": "PlanOrdered",
+   "tx": "0xd0e72c4a660a2d13a640f7118dad9f9bec50e1fae869721eb017de74a6f2a98d",
+   "note": "brain-2 reacts (a note: brain-2 briefly went into SYSTEM debt 0.021 REACT - zero bootstrap, the depot tick was hours away; cleared by depositTo, the lane resumed)"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "EntryPlanned",
+   "tx": "0x7ffc457910e83e41151a3b33f5d6068ad360496b52f93f10d3c3b1ce6d87e724",
+   "note": "the fix live: 2 seats in the event DATA - the crank finished client-1's seats (the permissionless resilience path)"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "CapitalArrived",
+   "tx": "0x258efd57c9fb5a49b2a040ebe381b645deb06587cf2ff0c5e6ba78427ea3af66",
+   "note": "client-2's $10 re-entry lands"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "EntryPlanned",
+   "tx": "0x34c57e0ba541eff56998ed2829490e12d0f448be06cc5018584f0b47dae8b332",
+   "note": "plan for client-2: 2 seats (block 129828110)"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "1597",
+   "event": "SeatsOrdered",
+   "tx": "0x7df9c4117371be0b9d1c71255286a1b6d5b87b5135b857e3380daf10ecb71253",
+   "note": "brain-2 orders TWO seat callbacks - the count read from DATA (the 23ed04e fix)"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "4663",
+   "event": "SeatCompleted x2",
+   "tx": "0x63fde8f3f968b9e45ff33ecc76e2db65600bf0623a8afa051c3c9feab1aa8955",
+   "note": "FULLY AUTONOMOUS: the callbacks delivered (+8 and +13 blocks after the plan), client-2's vaults funded and armed - no crank, no hands"
   }
  ]
 }
