@@ -440,9 +440,18 @@
    "chainId": 1597,
    "address": "0x6A66243c91D6FaF475ae325C9d94826EE82AFD40",
    "generation": "main",
-   "status": "live",
-   "description": "The #6 brain (04.12 evening): the ANSWER_UPDATED_TOPIC seam fix - the canonical keccak of the 3-arg signature, guarded by a unit seam test (the GuardSafeCreated lesson applied to the price ear). The cron staleness patrol, the factory channel (reactive self-onboarding), the AAPL+SPY feed ears on the canonical topic, 4 client guard rules armed, fed as a depot ward (3/2).",
+   "status": "conserved",
+   "description": "The #6 redeploy (the topic0 typo fix + the real-emitter rewire, 04.12 evening): fixed the deaf price ear, then the live AAPL tick exposed the indexed-layout decode revert (layer 3). Superseded by #7 the same evening; subscriptions retired.",
    "semantics": "initialized()"
+  },
+  {
+   "name": "RulesEngine",
+   "role": "brain",
+   "chainId": 1597,
+   "address": "0x10f569bb7091976b565D5688Bc4ea9EA849111d8",
+   "generation": "main",
+   "status": "live",
+   "description": "The #7 redeploy (04.12 night): the decoder now takes BOTH live AnswerUpdated layouts — the classic Chainlink all-in-data and the vendor spectrum indexed current/roundId (red test first, the deaf-ear layer 3 fix). Subscriptions: the cron patrol, the v3 door factory, AAPL/SPY on the REAL emitters (0xBb11A212/0x78BCB218)."
   }
  ],
  "events": [

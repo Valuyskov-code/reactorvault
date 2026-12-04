@@ -365,6 +365,64 @@ contract GuardBrainTest is Test {
         assertEq(sys.callbackCount(), before, "no fires on a bad answer");
         assertEq(engine.guardLastUpdateOf(GUARD_CHAIN, feed), block.timestamp, "lastUpdate untouched by a bad answer");
     }
+
+    /// @dev The 04.12 seam (the deaf-ear layer 3): the LIVE vendor
+    ///      spectrum emits AnswerUpdated with current and roundId as
+    ///      INDEXED topics and only updatedAt in the data field. The
+    ///      classic Chainlink layout keeps all three in data. The
+    ///      brain must process BOTH (the mock-only layout is what let
+    ///      three deaf layers ship green).
+    function testLiveIndexedFeed_ProcessedNotReverted() public {
+        _setGuardRule();
+        uint256 before = sys.callbackCount();
+        vm.prank(OMNI_SYSTEM);
+        engine.react(
+            IReactive.LogRecord({
+                chainId: GUARD_CHAIN,
+                contractAddress: feed,
+                topic0: ANSWER_UPDATED,
+                topic1: 120e8, // current — indexed by the live emitter
+                topic2: 7, // roundId — indexed by the live emitter
+                topic3: 0,
+                data: abi.encode(uint256(block.timestamp)), // only updatedAt in data
+                blockNumber: blockN,
+                opCode: 0,
+                blockHash: 0,
+                txHash: 0,
+                logIndex: 0
+            })
+        );
+        assertEq(engine.guardHwmOf(GUARD_CHAIN, feed, vault), 120e8, "hwm follows the high (indexed layout)");
+        assertEq(engine.guardLastUpdateOf(GUARD_CHAIN, feed), block.timestamp, "lastUpdate from the short data");
+        assertEq(sys.callbackCount(), before, "no fire on a rise");
+    }
+
+    /// @dev The same live layout, deep below the mid rung: the guard
+    ///      must FIRE through the indexed layout (not just update the
+    ///      tape) — this is the path the live sale proof depends on.
+    function testLiveIndexedFeed_FiresMidRung() public {
+        _setGuardRule();
+        uint256 before = sys.callbackCount();
+        vm.prank(OMNI_SYSTEM);
+        engine.react(
+            IReactive.LogRecord({
+                chainId: GUARD_CHAIN,
+                contractAddress: feed,
+                topic0: ANSWER_UPDATED,
+                topic1: 89e8, // -11% from the 100e8 entry — the mid rung
+                topic2: 8,
+                topic3: 0,
+                data: abi.encode(uint256(block.timestamp)),
+                blockNumber: blockN,
+                opCode: 0,
+                blockHash: 0,
+                txHash: 0,
+                logIndex: 0
+            })
+        );
+        assertEq(engine.guardRungOf(GUARD_CHAIN, feed, vault), 2, "the mid rung latched (indexed layout)");
+        assertEq(sys.callbackCount(), before + 1, "the guard fired through the indexed layout");
+    }
 }
 
 /// @dev The executor side: verify NOW, then act. Freshness re-check,

@@ -723,14 +723,27 @@ contract RulesEngine is AbstractReactive {
     // ------------------------------------------------------------------
 
     /// @dev AnswerUpdated(int256 current, uint256 roundId, uint256
-    ///      updatedAt) — the 3-arg canon. Sanity first (answer > 0),
-    ///      then the FEED bookkeeping (freshness, resume), then the
+    ///      updatedAt) — the 3-arg canon. TWO live layouts (the 04.12
+    ///      deaf-ear layer 3, paid live): the classic Chainlink layout
+    ///      keeps all three args in data; the vendor spectrum INDEXES
+    ///      current (topic1) and roundId (topic2), leaving only
+    ///      updatedAt in data. Dispatch on the data length; a negative
+    ///      indexed current stays negative through the bytes32→int256
+    ///      reinterpretation, so the sanity canon holds for both.
+    ///      Then the FEED bookkeeping (freshness, resume), then the
     ///      daily tape update (ADR-TREND-CORE §2), then every client's
     ///      OWN ladder + trend pass — all fired clients ride the chunked
     ///      orders of ONE react (burn per event; deliveries grow past
     ///      GUARD_BATCH_MAX_ITEMS only).
     function _feedEvaluate(GuardFeed storage f, bytes32 fkey, LogRecord calldata log_) private {
-        (int256 current,, uint256 updatedAt) = abi.decode(log_.data, (int256, uint256, uint256));
+        int256 current;
+        uint256 updatedAt;
+        if (log_.data.length >= 0x60) {
+            (current,, updatedAt) = abi.decode(log_.data, (int256, uint256, uint256));
+        } else {
+            current = int256(log_.topic1);
+            updatedAt = abi.decode(log_.data, (uint256));
+        }
         if (current <= 0) {
             return; // sanity canon: a bad answer never touches the state
         }
