@@ -1,689 +1,719 @@
 {
-  "manifestVersion": 1,
-  "name": "reactorvault",
-  "description": "Non-custodial on-chain risk guardian. The owner sets boundaries (drawdown floor, concentration cap, stale-feed pause); a reactive contract watches price feeds around the clock and an executor enforces the rules on-chain. Contracts and events are the whole interface - no UI dependency, machine-native by construction.",
-  "updated": "2026-12-03",
-  "howToUse": {
-    "contracts": "Every deployed family member with chain, address, generation and role. Verify with eth_getCode before use - never trust an address without asking the chain.",
-    "events": "Push channel: subscribe to topic0 on the contract's chain and you learn about alarms and actions before any human dashboard renders them. All state is public on-chain, no auth, no API keys.",
-    "generations": "w2.2 is the live testnet stand (the chassis economy pilot); w3 is the pay-on-delivery family (deploy pending); main is the Robinhood risk guardian (planned)."
+ "manifestVersion": 1,
+ "name": "reactorvault",
+ "description": "Non-custodial on-chain risk guardian. The owner sets boundaries (drawdown floor, concentration cap, stale-feed pause); a reactive contract watches price feeds around the clock and an executor enforces the rules on-chain. Contracts and events are the whole interface - no UI dependency, machine-native by construction.",
+ "updated": "2026-12-04",
+ "howToUse": {
+  "contracts": "Every deployed family member with chain, address, generation and role. Verify with eth_getCode before use - never trust an address without asking the chain.",
+  "events": "Push channel: subscribe to topic0 on the contract's chain and you learn about alarms and actions before any human dashboard renders them. All state is public on-chain, no auth, no API keys.",
+  "generations": "w2.2 is the live testnet stand (the chassis economy pilot); w3 is the pay-on-delivery family (deploy pending); main is the Robinhood risk guardian (planned)."
+ },
+ "chains": {
+  "5318007": {
+   "name": "Reactive Lasna (testnet)",
+   "rpc": "https://lasna-rpc.rnk.dev",
+   "explorer": "https://reactscan.io"
   },
-  "chains": {
-    "5318007": {
-      "name": "Reactive Lasna (testnet)",
-      "rpc": "https://lasna-rpc.rnk.dev",
-      "explorer": "https://reactscan.io"
-    },
-    "11155111": {
-      "name": "Ethereum Sepolia (testnet)",
-      "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
-      "explorer": "https://eth-sepolia.blockscout.com"
-    },
-    "1597": {
-      "name": "Reactive (mainnet)",
-      "rpc": "https://mainnet-rpc.rnk.dev",
-      "explorer": "https://reactscan.io"
-    },
-    "4663": {
-      "name": "Robinhood Chain (mainnet)",
-      "rpc": "https://rpc.mainnet.chain.robinhood.com",
-      "explorer": "https://robinhoodchain.blockscout.com"
-    },
-    "8453": {
-      "name": "Base (mainnet)",
-      "rpc": "https://mainnet.base.org",
-      "explorer": "https://base.blockscout.com"
-    }
+  "11155111": {
+   "name": "Ethereum Sepolia (testnet)",
+   "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+   "explorer": "https://eth-sepolia.blockscout.com"
   },
-  "generations": {
-    "w2.2": "The live testnet stand (deployed 19.11). Superseded by the w3 pay-on-delivery family at the next redeploy; keeps running as the chassis economy stand.",
-    "w3": "Pay-on-delivery family (ADR-GAS): accrued fees, fee cap = auto-refuse, two-sided fund, per-action billing. Deploy rehearsed dry; live deploy pending.",
-    "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Live since 01.12 (#4); the #5 redeploy 03.12 (trend core, duty, the one-signature entry lane, the band door) + the keep-alive pair (dog + depot, 03.12 evening)."
+  "1597": {
+   "name": "Reactive (mainnet)",
+   "rpc": "https://mainnet-rpc.rnk.dev",
+   "explorer": "https://reactscan.io"
   },
-  "contracts": [
-    {
-      "name": "RulesEngine",
-      "role": "brain",
-      "chainId": 5318007,
-      "address": "0x0D05bDab2480e2c915A8aE4ACaD30B17c66B1cFA",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Event rules to callbacks: subscriptions, cooldowns, idempotency. The only sender the executor accepts."
-    },
-    {
-      "name": "GasPayer",
-      "role": "cashier (retired)",
-      "chainId": 5318007,
-      "address": "0xfccf439DAB2a4dcE34E2FAabdB395EEB4C2ed0ef",
-      "generation": "w2.2",
-      "status": "conserved",
-      "description": "Superseded by pay-on-delivery (ADR-GAS). Silent by construction; no client funds ever passed through it."
-    },
-    {
-      "name": "ReliefFund",
-      "role": "depot",
-      "chainId": 5318007,
-      "address": "0x55cE527bd6962f2ec492980C7269f595323a9EaE",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Fuel depot: ward registry, real-number feeding, horizon alerts, debt revival.",
-      "semantics": "wardCount()"
-    },
-    {
-      "name": "Watchdog",
-      "role": "dog",
-      "chainId": 5318007,
-      "address": "0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Cron patrol and cry relay, zero idle cost.",
-      "semantics": "lastPulseBlock()"
-    },
-    {
-      "name": "FuelConverter",
-      "role": "auto-crane brain",
-      "chainId": 5318007,
-      "address": "0x63ae2563BE276A896A9D2E1E318b43426dE32A15",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Listens to the depot horizon, places fuel purchase orders."
-    },
-    {
-      "name": "AssetVault",
-      "role": "safe",
-      "chainId": 11155111,
-      "address": "0x49D76fc16130DEe93c2BE760e2FBcdEe8765fa15",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "ETH safe: free entry, accrued fees, fee cap = auto-refuse, invariant accounting. Withdraw always works, in any system state.",
-      "semantics": "totalDeposited()"
-    },
-    {
-      "name": "Executor",
-      "role": "executor",
-      "chainId": 11155111,
-      "address": "0xE6507Cad930C899DDBe4af2d211823e1e1e196E2",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Callback receiver: rebalance + billing. v3 adds per-action billing and margin sweep; deploy pending.",
-      "semantics": "rebalanceCount()"
-    },
-    {
-      "name": "GasVault",
-      "role": "fund",
-      "chainId": 11155111,
-      "address": "0xF72f7cdAD29fE63c9Bf9E3a753f625958D84a199",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Two-sided treasury: earned/spent counters, buyer pulls limited to earned, invariant treasury = balance.",
-      "semantics": "treasury()"
-    },
-    {
-      "name": "FuelBuyer",
-      "role": "buyer",
-      "chainId": 11155111,
-      "address": "0xAD9a56E4ac63502952aBE9873D3BbbA25b56EA88",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Pulls purchase funds from the fund itself, buys fuel, delivers it to the depot."
-    },
-    {
-      "name": "OneToOneOracle",
-      "role": "oracle (demo)",
-      "chainId": 11155111,
-      "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
-      "generation": "w2.2",
-      "status": "conserved",
-      "description": "Fixed 1:1 rate source for the demo market. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it."
-    },
-    {
-      "name": "AavePoolAdapter",
-      "role": "pool adapter",
-      "chainId": 11155111,
-      "address": "0x11809F0a5bd83516B9f73f1b94dB3227D73368d0",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Aave v3 WETH pool plugin (IPoolAdapter); capital transits through the safe."
-    },
-    {
-      "name": "MorphoPoolAdapter",
-      "role": "pool adapter",
-      "chainId": 11155111,
-      "address": "0x5312A8A0C307B0318320FB77b0C24AC7a8a40EE3",
-      "generation": "w2.2",
-      "status": "live",
-      "description": "Morpho market plugin (IPoolAdapter); capital transits through the safe."
-    },
-    {
-      "name": "RulesEngine",
-      "role": "brain (the guard guardian)",
-      "chainId": 1597,
-      "address": "0x2492f46638F4B38F130Ab84f5a7B4c96506aCd5a",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
-      "semantics": "initialized()"
-    },
-    {
-      "name": "Executor",
-      "role": "executor (guard vertical)",
-      "chainId": 4663,
-      "address": "0xd76C87E0EAA3373AaAb57E54adBb6DDD6ACa42BD",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
-      "semantics": "guardFactory()"
-    },
-    {
-      "name": "AssetVault",
-      "role": "chassis pool safe",
-      "chainId": 4663,
-      "address": "0x5d097e8c865344fbEC6df3D545A90a4E43d4345A",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
-      "semantics": "poolAdapterCount()"
-    },
-    {
-      "name": "GasVault",
-      "role": "chassis fund",
-      "chainId": 4663,
-      "address": "0x8D5e5EdCEf7b016c74131CcD0F58D2dd3C708D19",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
-      "semantics": "treasury()"
-    },
-    {
-      "name": "RulesEngine",
-      "role": "brain (the guard guardian)",
-      "chainId": 1597,
-      "address": "0xF82b2E1D6e7B693755C5c123E8de537884821C61",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
-      "semantics": "initialized()"
-    },
-    {
-      "name": "Executor",
-      "role": "executor (guard vertical)",
-      "chainId": 4663,
-      "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
-      "semantics": "guardFactory()"
-    },
-    {
-      "name": "GuardSafeFactory",
-      "role": "the client's door",
-      "chainId": 4663,
-      "address": "0xc643bA9D0Cdee65d2eB1BED09B63230974777661",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Spectrum admission (9 measured assets), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
-      "semantics": "onboardingPaused()"
-    },
-    {
-      "name": "AssetVault",
-      "role": "chassis pool safe",
-      "chainId": 4663,
-      "address": "0x4f3367267f3f7b922448dBE8Ce726C82b083c882",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
-      "semantics": "poolAdapterCount()"
-    },
-    {
-      "name": "GasVault",
-      "role": "chassis fund",
-      "chainId": 4663,
-      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
-      "semantics": "treasury()"
-    },
-    {
-      "name": "GuardSafeFactory",
-      "role": "the client's door",
-      "chainId": 4663,
-      "address": "0xa11AbEC935FD0b6e086e58C34e827532250CA514",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Spectrum admission (9 measured assets + the measured tilt: vol scale, accrued yield), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 by the band-pinned door (the on-chain level rule, the enumerable admission list).",
-      "semantics": "onboardingPaused()"
-    },
-    {
-      "name": "AssetVault",
-      "role": "chassis pool safe",
-      "chainId": 4663,
-      "address": "0x014AC859A582A1A0B58139c4C3Be797A7fb02C43",
-      "generation": "main",
-      "status": "live",
-      "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family).",
-      "semantics": "poolAdapterCount()"
-    },
-    {
-      "name": "GasVault",
-      "role": "chassis fund",
-      "chainId": 4663,
-      "address": "0x66EB813586e6908907dCAb2D67C741928C736C9E",
-      "generation": "main",
-      "status": "live",
-      "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees).",
-      "semantics": "treasury()"
-    },
-    {
-      "name": "EntryBase",
-      "role": "the one-signature entry",
-      "chainId": 8453,
-      "address": "0x0A452505DE752c420AA09fA9D6bf7242B81df776",
-      "generation": "main",
-      "status": "conserved",
-      "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5). Superseded 03.12 evening by v2b (the finisher recipient + the composable (client, level) message).",
-      "semantics": "feeFlat()"
-    },
-    {
-      "name": "GuardSafeFactory",
-      "role": "the client's door",
-      "chainId": 4663,
-      "address": "0x3c954fF3a8cEbAde067DBEcF7e7Dd330E8D16387",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 evening by the v3 completion door (the deposit relay + importVault; the pointers moved, the rollback = the pointers back).",
-      "semantics": "spectrumCount()"
-    },
-    {
-      "name": "RulesEngine",
-      "role": "brain (the guard guardian, #5)",
-      "chainId": 1597,
-      "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
-      "generation": "main",
-      "status": "live",
-      "description": "The #5 mainnet brain: the 1597 cron staleness patrol, the trend core (Turtle/Donchian windows on seeded + live day bars), the duty invoice calendar, gas-chunked guardAction orders, the factory onboarding channel; 4 live subscriptions (cron, factory, the armed client feeds). Seeded tapes: 9 assets.",
-      "semantics": "initialized()"
-    },
-    {
-      "name": "Executor",
-      "role": "executor (the guard vertical, #5)",
-      "chainId": 4663,
-      "address": "0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136",
-      "generation": "main",
-      "status": "live",
-      "description": "The #5 executor: re-verifies NOW (freshness, bound) at delivery, admission pulled from the door at action time, acts through the clients' GuardVaults, bills pay-on-delivery + the monthly duty; the USDG fee income path (withdrawGuardFees); coverDebt() hatch for the callback proxy debt.",
-      "semantics": "guardFactory()"
-    },
-    {
-      "name": "Watchdog",
-      "role": "dog (keep-alive, #5)",
-      "chainId": 1597,
-      "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
-      "generation": "main",
-      "status": "live",
-      "description": "The #5 patrol: a Cron10000 tick (~2.8h) drives the depot's ward feeding; ears on the brain's and the depot's blacklisting (an instant public bark + a revival order), the depot's DogFed mirror and the LowFund cry. The #4 dog was paused 03.12 (revert burn stopped).",
-      "semantics": "barkCount()"
-    },
-    {
-      "name": "ReliefFund",
-      "role": "depot (keep-alive, #5)",
-      "chainId": 1597,
-      "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
-      "generation": "main",
-      "status": "live",
-      "description": "The #5 fuel depot: feeds wards by real numbers (SYSTEM reserves - debt): the brain below the 3 REACT floor gets a 2 REACT depositTo portion (the same deposit clears SYSTEM debt - the vendor re-whitelists); the dog's ration 0.05; the supply horizon 30/14/7/3 days; the owner withdraw() exit.",
-      "semantics": "wardCount()"
-    },
-    {
-      "name": "GuardSafeFactory",
-      "role": "the client's door (v3, the completion lane)",
-      "chainId": 4663,
-      "address": "0x49F6099A934a52b53bEDB523300674Ba4E6c94Fa",
-      "generation": "main",
-      "status": "live",
-      "description": "The v3 door: the mirrored spectrum (9 measured assets + presets, 03.12), the provision relay (the vault pulls both legs directly from the source - the door never holds a wei) and importVault (the admission continuity for the v1-minted client seats). The executor's and the brain's factory pointers moved here 03.12 evening.",
-      "semantics": "spectrumCount()"
-    },
-    {
-      "name": "EntryFinisher",
-      "role": "the on-chain completion window",
-      "chainId": 4663,
-      "address": "0x412EDb1F8159D1609466e56c370b07664953e8d8",
-      "generation": "main",
-      "status": "live",
-      "description": "The ADR-ENTRY amendment-03.12 completion: receives the client's USDG as the Across recipient (the composable handleV3AcrossMessage - spoke-only, the dumb-handler rule), ranks on the brain's callback (strength = live price / window max, the 10% equality band), creates client-owned seats through the door, buys, deposits via the relay; one seat per callback + the permissionless step() crank; the client's escape hatch. Proven live 03.12: client-2's $12.25 entry completed into AAPL+SPY seats.",
-      "semantics": "door()"
-    },
-    {
-      "name": "EntryBrain",
-      "role": "the entry ear (reactive)",
-      "chainId": 1597,
-      "address": "0xe9393939bCa7d559077c8F8835F600b38e959747",
-      "generation": "main",
-      "status": "live",
-      "description": "The additive lane's reactive brain: seeded day tapes (the strict windows), two zero-noise ears on the finisher's events, the idempotent react; on CapitalArrived orders the rank callback, on EntryPlanned the seat callbacks (one per seat, the GUARD_BATCH chunk canon). Fed as a depot ward (floor 0.2/portion 0.1).",
-      "semantics": "tapedFeedCount()"
-    },
-    {
-      "name": "EntryBase",
-      "role": "the one-signature entry (v2b)",
-      "chainId": 8453,
-      "address": "0xeE85da38A555b7e94c5dcdD7Da1dD05ceb713e7a",
-      "generation": "main",
-      "status": "live",
-      "description": "v2b: the typed Across order names the pinned finisher (the modified P5 of ADR-ENTRY: the completion window + the escape hatch) and the message carries (client, level) - the composable pair. An empty message would revert the fill; never empty.",
-      "semantics": "feeFlat()"
-    },
-    {
-      "name": "EntryBase",
-      "role": "v2 (superseded pre-funding)",
-      "chainId": 8453,
-      "address": "0x7689B19793F167FCb68e9Acdc6bc2F658d673243",
-      "generation": "main",
-      "status": "conserved",
-      "description": "Deployed 03.12 with a from-memory USDC pin that turned out wrong - caught by the chain-truth check against the live v1 before any funds moved. Superseded by v2b the same hour; no client funds ever touched it.",
-      "semantics": "feeFlat()"
-    }
-  ],
-  "events": [
-    {
-      "name": "LowGas(uint256,uint256)",
-      "contract": "RulesEngine",
-      "chainId": 5318007,
-      "topic0": "0xe99dff165a87cf9da2fcd88b6354aa5b8cd7f450ef979d44a2cee16e6417d836",
-      "meaning": "The brain's reactive-gas reserve fell below target: recalibrate tariffs (there is no refill circuit)."
-    },
-    {
-      "name": "ExecutorLowEth(uint256,uint256)",
-      "contract": "Executor",
-      "chainId": 11155111,
-      "topic0": "0x93c489de073a5d827b45b4e14646a1dadf5e2be50f96dfaededb2ed95e317930",
-      "meaning": "The executor's ETH tank is below threshold: callback delivery at risk."
-    },
-    {
-      "name": "HorizonAlert(uint256,uint256,uint256,uint8)",
-      "contract": "ReliefFund",
-      "chainId": 5318007,
-      "topic0": "0x3281184b60902b5a4ced3645bebc051413971de4b5975765aefc78d0e8dda225",
-      "meaning": "Fuel horizon warning: days of feeding left at the current burn rate."
-    },
-    {
-      "name": "LowFund(uint256,uint256)",
-      "contract": "ReliefFund",
-      "chainId": 5318007,
-      "topic0": "0x1c76b1eb5db7fa5763cebf51d38f1cddbc2b3c129bcb46a785535947132532cb",
-      "meaning": "Depot reserve below floor."
-    },
-    {
-      "name": "RuleSet(bytes32,uint256,uint256,bool,uint64)",
-      "contract": "RulesEngine",
-      "chainId": 5318007,
-      "topic0": "0xa273342583fc96f7996963be3b79b7d5bded50aecce3e1e2740bee5dc97aff8f",
-      "meaning": "A rule was configured: (chain, topic0, active, cooldown)."
-    },
-    {
-      "name": "RuleFired(uint256,uint256,uint256)",
-      "contract": "RulesEngine",
-      "chainId": 5318007,
-      "topic0": "0x52b23e4c265ed610676f71e03d1577f51b80a63bf477a7b28e6da0ff0fdf4b4b",
-      "meaning": "The brain reacted to an origin event and dispatched a callback."
-    },
-    {
-      "name": "Subscribed(uint256,address,uint256)",
-      "contract": "RulesEngine",
-      "chainId": 5318007,
-      "topic0": "0xad24110dc4e3726555debcc81d3781cc9bc21a42b15c56fd9c90177a1a100717",
-      "meaning": "A new subscription is live: (chainId, origin emitter, topic0)."
-    },
-    {
-      "name": "Rebalanced(address,uint256,uint256)",
-      "contract": "Executor",
-      "chainId": 11155111,
-      "topic0": "0x3645b7cfbb41ac8e6dcc3c4877ede2c60b467a0374b7a7fc7563f0a09580999e",
-      "meaning": "Capital moved between pools: (sender, origin block, amount)."
-    },
-    {
-      "name": "MarginSwept(uint256)",
-      "contract": "Executor",
-      "chainId": 11155111,
-      "topic0": "0xb3597149a593cde2f9a30fe1c0e1e4e5bf68f2b7528af95d342becbc0ab7039b",
-      "meaning": "Margin above the tank target was swept into the fund."
-    },
-    {
-      "name": "VaultUnpaid(address)",
-      "contract": "Executor",
-      "chainId": 11155111,
-      "topic0": "0x65c2c54accac5e2609c6612bdb7697286507174b337fdd01c3799de282970943",
-      "meaning": "A serviced safe could not be billed (fee cap reached)."
-    },
-    {
-      "name": "FeeAccrued(uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0xb42056c053e059683baf30e86a45ffb4bfb6763f140678f37f03d70b184d9375",
-      "meaning": "Service fee accrued on a safe (accounting debt, settled at cash events)."
-    },
-    {
-      "name": "FeesCollected(address,uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0x9dc46f23cfb5ddcad0ae7ea2be38d47fec07bb9382ec7e564efc69e036dd66ce",
-      "meaning": "Accrued fees were settled and sent."
-    },
-    {
-      "name": "VaultDeposit(address,address,uint256,uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0xc6aafc21f601c016a9b2eb0b269eb49d7f18fbd5725c47cbe344d659b282db1e",
-      "meaning": "A deposit into the safe: (sender, owner, assets, shares)."
-    },
-    {
-      "name": "VaultRedeem(address,address,address,uint256,uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0xfaa50874857697b85b18a6a5d3c78bef6e9ce5295efd996d04ada5aff096af5b",
-      "meaning": "A redeem from the safe: (sender, receiver, owner, assets, shares)."
-    },
-    {
-      "name": "Deposited(address,uint256,uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0x73a19dd210f1a7f902193214c0ee91dd35ee5b4d920cba8d519eca65a7b488ca",
-      "meaning": "Native cash into the system (part may go to the treasury)."
-    },
-    {
-      "name": "Withdrawn(address,uint256)",
-      "contract": "AssetVault",
-      "chainId": 11155111,
-      "topic0": "0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5",
-      "meaning": "Cash out of the system: the owner exit that always works."
-    },
-    {
-      "name": "WatchdogAlert(uint256,uint256,bool)",
-      "contract": "Watchdog",
-      "chainId": 5318007,
-      "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
-      "meaning": "Patrol missed a pulse (or recovery detected)."
-    },
-    {
-      "name": "Revived(address,uint256,uint256)",
-      "contract": "ReliefFund",
-      "chainId": 5318007,
-      "topic0": "0x25253127184eb06d3a5ccf546175dbbda69566a030ac9f60ed5018411ed69f48",
-      "meaning": "SYSTEM debt was covered and delivery resumed: (target, debt, topUp)."
-    },
-    {
-      "name": "FuelOrdered(uint256,uint8)",
-      "contract": "FuelConverter",
-      "chainId": 5318007,
-      "topic0": "0x35270f7dee23a34e79ab65229f916124b837f481f1f271cbc2a5e06800de6477",
-      "meaning": "The auto-crane placed a fuel purchase order."
-    },
-    {
-      "name": "FuelBought(uint256,address)",
-      "contract": "FuelConverter",
-      "chainId": 5318007,
-      "topic0": "0x53a1b55d722533fbf12635119e63ac4462c3dab40f7971f9e1baaa07c19e50ef",
-      "meaning": "Fuel bought: ethSpent credited against the fund."
-    },
-    {
-      "name": "PurchasePulled(address,uint256)",
-      "contract": "GasVault",
-      "chainId": 11155111,
-      "topic0": "0x154579796f109b0295f005469ac360177276b7d4b0e47f993db48096fa79cf7b",
-      "meaning": "The buyer pulled purchase funds from the fund (bounded by earned)."
-    },
-    {
-      "name": "GuardFired(uint8,address,uint256,uint256,uint8)",
-      "contract": "RulesEngine",
-      "chainId": 1597,
-      "topic0": "0x697f107ccba148e04a577a4d38fa685cf533a840428b0aeabd83736437f96d6d",
-      "meaning": "The brain computed a guard step: (kind, feed, chain, price, anchor, rung) - the WHEN half of the causal tape."
-    },
-    {
-      "name": "GuardActed(uint8,address,uint256,uint256,uint256)",
-      "contract": "Executor",
-      "chainId": 4663,
-      "topic0": "0x56934e480b34c0cd11f6c3c4222a61ba8f7a7b5236e024eb1f3820dab5aee5ff",
-      "meaning": "The executor acted on a delivered order: (kind, asset, price, amountIn, amountOut) - the HOW-MUCH half; the tape row GuardFired -> GuardActed."
-    },
-    {
-      "name": "GuardSkipped(uint8,address,address,uint8)",
-      "contract": "Executor",
-      "chainId": 4663,
-      "topic0": "0x1b686f67d24f85d32e90163096fba0e259becde92151dc3f8f9c41d885922e06",
-      "meaning": "A delivered order was skipped with a reason code (recovered price, stale feed, paused, duty stopped) - quiet discipline, no paid panic."
-    },
-    {
-      "name": "GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)",
-      "contract": "GuardSafeFactory",
-      "chainId": 4663,
-      "topic0": "0xe509bffd4c812efe9999b15a073d55254016ebe766dd1d4abca949909111ffc3",
-      "meaning": "A client's guard seat was created by the door: the event the brain arms itself on (reactive onboarding, zero operator hands)."
-    },
-    {
-      "name": "EntryOrdered(address,uint8,uint256,uint256,uint256)",
-      "contract": "EntryBase",
-      "chainId": 8453,
-      "topic0": "0x0caa552706f338285a5667d85922ea5b4b7c8aed458c188e81e80a67bfd94da3",
-      "meaning": "The one-signature entry: the client's USDC permit pulled, the flat fee carved, the typed on-chain Across order placed (recipient = the signer only)."
-    },
-    {
-      "name": "Fed(address,uint256,uint256)",
-      "contract": "ReliefFund",
-      "chainId": 1597,
-      "topic0": "0x561cec2b400d5771cc9444b53f9a58237109038af047dbaf284406b5632c4f7e",
-      "meaning": "The depot fed a ward by real numbers: (ward, portion, balanceAfter) - the keep-alive heartbeat; the brain's feeding lands here."
-    },
-    {
-      "name": "DogFed(address,uint256,uint256)",
-      "contract": "ReliefFund",
-      "chainId": 1597,
-      "topic0": "0x9f3bed414b64e23c3983605c6c6d73a2f51066b84153a7ce530aa87f9dc95ff3",
-      "meaning": "The depot fed the dog itself: (ration, reservesAfter) - the patrol's own supply report (the dog's honest balance mirror)."
-    },
-    {
-      "name": "LowFund(uint256,uint256)",
-      "contract": "ReliefFund",
-      "chainId": 1597,
-      "topic0": "0x1c76b1eb5db7fa5763cebf51d38f1cddbc2b3c129bcb46a785535947132532cb",
-      "meaning": "The depot's native balance fell below minReserve: the top-up signal (repeats every tick while low - the system does not die silently)."
-    },
-    {
-      "name": "HorizonAlert(uint256,uint256,uint256,uint8)",
-      "contract": "ReliefFund",
-      "chainId": 1597,
-      "topic0": "0x3281184b60902b5a4ced3645bebc051413971de4b5975765aefc78d0e8dda225",
-      "meaning": "The fuel supply horizon crossed a 30/14/7/3-day level: (daysLeft, balance, burnRatePerDay, level) - the honest reserve cry."
-    },
-    {
-      "name": "WatchdogAlert(uint256,uint256,bool)",
-      "contract": "Watchdog",
-      "chainId": 1597,
-      "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
-      "meaning": "The dog barked (or reported recovery): (lastPulseBlock, currentBlock, isRecovery) - the public alarm channel."
-    },
-    {
-      "name": "CapitalArrived(address,uint8,uint256)",
-      "contract": "EntryFinisher",
-      "chainId": 4663,
-      "topic0": "0xea4a47e8a0374e62c693f257f1a0f3c72412c1e26bdb7245868232c6deb399f5",
-      "meaning": "The composable fill landed in the completion window: (client, level, amount) - the entry brain's trigger."
-    },
-    {
-      "name": "EntryPlanned(address,uint8,uint8)",
-      "contract": "EntryFinisher",
-      "chainId": 4663,
-      "topic0": "0xa75d079d4fb43bc29169295a3bafba5d1c4db7ed6e0e7143337922083bc761d0",
-      "meaning": "The rank is stored: (client, level, seats) - the brain orders one seat callback per seat on this."
-    },
-    {
-      "name": "SeatCompleted(address,uint8,address,address,uint256)",
-      "contract": "EntryFinisher",
-      "chainId": 4663,
-      "topic0": "0x61f04cfa55bbcc0e8f3d44d895736010e9e6701236258ea8e2d2ead06660056f",
-      "meaning": "One seat done: the client-owned vault funded (both legs) - the completion tape row."
-    },
-    {
-      "name": "EntryCompleted(address,uint8,uint8)",
-      "contract": "EntryFinisher",
-      "chainId": 4663,
-      "topic0": "0x0a4096f437fb1009483062529e49bffb84b68f16c76226eca3ff0f1ef82eb2ad",
-      "meaning": "The whole entry completed: the window is empty, the money sits in the client's own vaults."
-    },
-    {
-      "name": "Escaped(address,uint256)",
-      "contract": "EntryFinisher",
-      "chainId": 4663,
-      "topic0": "0x269e83aa344ca69d7f595443a570fe10986bbbbfe4db21d485b7634ede2405fe",
-      "meaning": "The client pulled his un-completed window credit - the escape hatch, always works."
-    },
-    {
-      "name": "PlanOrdered(address,uint8,uint256)",
-      "contract": "EntryBrain",
-      "chainId": 1597,
-      "topic0": "0x7de2b6b7f8241779db1c65dd804a53b1f786f4527e0406ff55bf8abcd3c2f5dc",
-      "meaning": "The brain reacted to the arrival and ordered the rank callback (the rvm slot injects the sender)."
-    },
-    {
-      "name": "SeatsOrdered(address,uint8)",
-      "contract": "EntryBrain",
-      "chainId": 1597,
-      "topic0": "0xd2c6d290254e8fcec2032ce23cf901a30ee97275e4ad1cb70b0df2abeebed880",
-      "meaning": "The brain ordered the seat callbacks - one per seat (the chunk canon)."
-    }
-  ],
-  "evidence": {
-    "demoCapitalCircle": {
-      "note": "The full product loop live, 03.12: a TSLA exit -> Across to Base -> ONE signature (permit -> EntryOrdered -> FundsDeposited) -> the algorithm picked AAPL+SPY (level 1) -> client-owned seats armed by the brain. Dossier: internal evidence (demo-circle-0312.md).",
-      "entryTx": "0x296f3086bfd8687da544f393831cc7c2b2e6b767053d1e9335c4a164980a4fd8"
-    },
-    "keepAliveWiring": {
-      "note": "The keep-alive pair merged into family #5 (03.12 evening, the #4 recipe byte-for-byte): deploy -> init -> wards (brain 3/2, dog 0.3/0.2) -> policies zeroed -> burnRate 2.6/day -> funding (dog 0.3, depot 10.2 REACT). The #4 dog paused the same evening (revert burn stopped).",
-      "dogDeploy": "0x0e35bf428cc55406d9c7b4d2bba0276c72e8b9a8376dd7b21cd45502f35798ca",
-      "depotDeploy": "0xacbf965fb60f6bb2e2e9b679460a45794db5dd1a35115bb5b993a3e15fb10358",
-      "brainWard": "0x01af08ee9c6fb9231ddb52a592d6a094cfe05150234f7ca7c68d34eb562d4ebd",
-      "dogBootstrap": "0x62e315ac1d4e6392a5b1ca5d6c0de4a15865e31a5578bf28b09a6170cf1a1144",
-      "depotFunding": "0x31a0835dc71d4da2cf7d2bb4c4c295414e9fb4b3cbcdf4dca3052122b525c219",
-      "dog4Pause": "0x93347a6c1b08dfcdd0ab9945e8d149be64a41ba10e1cb59f3a5f77d646d9874f"
-    },
-    "note": "The live stand is monitored by the sensor; counters are readable on-chain (see the events above).",
-    "completionCircle": {
-      "note": "The on-chain completion lane proven live 03.12 (client-2, level 1, $12.25): the TSLA sale -> the bridge to Base -> ONE signature (permit -> EntryOrdered -> the typed Across order) -> the composable fill (CapitalArrived) -> the brain's rank callback (EntryPlanned: AAPL+SPY by the algorithm) -> the seat executions (the crank path: the vendor's callback gas ceiling is the open question, documented) -> client-2-owned seats armed by brain #5.",
-      "entryTx": "0x94acaab152ad2d2a1eebcce4ad6e90aaa9f2a8d7c76321630003e910781f6ea6",
-      "fillTx": "0x96e848b3b9419d25a20cd187aa970c064032e9115726324dcc088590e9bb9aa1",
-      "planCallbackTx": "0x63449b0a1b87328b666e288cd6988d530ff5d8efa97876077325c2c18c72aea1",
-      "brainReactPlan": "0x51a740a0c1a8bae23ec3567844dbe5d89fd0bcfb8c7ca86d6bb20ee6f29f7844",
-      "brainReactSeats": "0x957a82b13da68e3479b126102d71f0f9faa0a410b8eee1a48d4f9d7b015b363a",
-      "seat0Crank": "0xd14310d98f619e6fd1d9b13e8ea9d632072ed4cc1ddff0d17482a2bca127f1fd",
-      "seat1CrankByTheClient": "0xd6e5e04c5038cf42018998287ce54f7459f2baa316fa5d08363e8f5beb67372e",
-      "tslaSale": "0x3dd3e0646a4e08826bbcea94f7d972ab9907135337b1cb2addd22cc4d2870d2e",
-      "bridgeDeposit": "0x2fb164a1d560edbe873b2508692772e68e84a71355d8cfd6a5e0276b831a6cd1"
-    }
+  "4663": {
+   "name": "Robinhood Chain (mainnet)",
+   "rpc": "https://rpc.mainnet.chain.robinhood.com",
+   "explorer": "https://robinhoodchain.blockscout.com"
   },
-  "links": {
-    "repo": "https://github.com/grottnnov/reactorvault",
-    "license": "MIT",
-    "quickstart": "README.md - Quickstart (an hour, testnet from zero)"
+  "8453": {
+   "name": "Base (mainnet)",
+   "rpc": "https://mainnet.base.org",
+   "explorer": "https://base.blockscout.com"
   }
+ },
+ "generations": {
+  "w2.2": "The live testnet stand (deployed 19.11). Superseded by the w3 pay-on-delivery family at the next redeploy; keeps running as the chassis economy stand.",
+  "w3": "Pay-on-delivery family (ADR-GAS): accrued fees, fee cap = auto-refuse, two-sided fund, per-action billing. Deploy rehearsed dry; live deploy pending.",
+  "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Live since 01.12 (#4); the #5 redeploy 03.12 (trend core, duty, the one-signature entry lane, the band door) + the keep-alive pair (dog + depot, 03.12 evening). The completion-lane v2 redeploy 04.12 (the seat-count fix, 23ed04e): brain-2 + finisher-2 + EntryBase v2c."
+ },
+ "contracts": [
+  {
+   "name": "RulesEngine",
+   "role": "brain",
+   "chainId": 5318007,
+   "address": "0x0D05bDab2480e2c915A8aE4ACaD30B17c66B1cFA",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Event rules to callbacks: subscriptions, cooldowns, idempotency. The only sender the executor accepts."
+  },
+  {
+   "name": "GasPayer",
+   "role": "cashier (retired)",
+   "chainId": 5318007,
+   "address": "0xfccf439DAB2a4dcE34E2FAabdB395EEB4C2ed0ef",
+   "generation": "w2.2",
+   "status": "conserved",
+   "description": "Superseded by pay-on-delivery (ADR-GAS). Silent by construction; no client funds ever passed through it."
+  },
+  {
+   "name": "ReliefFund",
+   "role": "depot",
+   "chainId": 5318007,
+   "address": "0x55cE527bd6962f2ec492980C7269f595323a9EaE",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Fuel depot: ward registry, real-number feeding, horizon alerts, debt revival.",
+   "semantics": "wardCount()"
+  },
+  {
+   "name": "Watchdog",
+   "role": "dog",
+   "chainId": 5318007,
+   "address": "0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Cron patrol and cry relay, zero idle cost.",
+   "semantics": "lastPulseBlock()"
+  },
+  {
+   "name": "FuelConverter",
+   "role": "auto-crane brain",
+   "chainId": 5318007,
+   "address": "0x63ae2563BE276A896A9D2E1E318b43426dE32A15",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Listens to the depot horizon, places fuel purchase orders."
+  },
+  {
+   "name": "AssetVault",
+   "role": "safe",
+   "chainId": 11155111,
+   "address": "0x49D76fc16130DEe93c2BE760e2FBcdEe8765fa15",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "ETH safe: free entry, accrued fees, fee cap = auto-refuse, invariant accounting. Withdraw always works, in any system state.",
+   "semantics": "totalDeposited()"
+  },
+  {
+   "name": "Executor",
+   "role": "executor",
+   "chainId": 11155111,
+   "address": "0xE6507Cad930C899DDBe4af2d211823e1e1e196E2",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Callback receiver: rebalance + billing. v3 adds per-action billing and margin sweep; deploy pending.",
+   "semantics": "rebalanceCount()"
+  },
+  {
+   "name": "GasVault",
+   "role": "fund",
+   "chainId": 11155111,
+   "address": "0xF72f7cdAD29fE63c9Bf9E3a753f625958D84a199",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Two-sided treasury: earned/spent counters, buyer pulls limited to earned, invariant treasury = balance.",
+   "semantics": "treasury()"
+  },
+  {
+   "name": "FuelBuyer",
+   "role": "buyer",
+   "chainId": 11155111,
+   "address": "0xAD9a56E4ac63502952aBE9873D3BbbA25b56EA88",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Pulls purchase funds from the fund itself, buys fuel, delivers it to the depot."
+  },
+  {
+   "name": "OneToOneOracle",
+   "role": "oracle (demo)",
+   "chainId": 11155111,
+   "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
+   "generation": "w2.2",
+   "status": "conserved",
+   "description": "Fixed 1:1 rate source for the demo market. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it."
+  },
+  {
+   "name": "AavePoolAdapter",
+   "role": "pool adapter",
+   "chainId": 11155111,
+   "address": "0x11809F0a5bd83516B9f73f1b94dB3227D73368d0",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Aave v3 WETH pool plugin (IPoolAdapter); capital transits through the safe."
+  },
+  {
+   "name": "MorphoPoolAdapter",
+   "role": "pool adapter",
+   "chainId": 11155111,
+   "address": "0x5312A8A0C307B0318320FB77b0C24AC7a8a40EE3",
+   "generation": "w2.2",
+   "status": "live",
+   "description": "Morpho market plugin (IPoolAdapter); capital transits through the safe."
+  },
+  {
+   "name": "RulesEngine",
+   "role": "brain (the guard guardian)",
+   "chainId": 1597,
+   "address": "0x2492f46638F4B38F130Ab84f5a7B4c96506aCd5a",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+   "semantics": "initialized()"
+  },
+  {
+   "name": "Executor",
+   "role": "executor (guard vertical)",
+   "chainId": 4663,
+   "address": "0xd76C87E0EAA3373AaAb57E54adBb6DDD6ACa42BD",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+   "semantics": "guardFactory()"
+  },
+  {
+   "name": "AssetVault",
+   "role": "chassis pool safe",
+   "chainId": 4663,
+   "address": "0x5d097e8c865344fbEC6df3D545A90a4E43d4345A",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+   "semantics": "poolAdapterCount()"
+  },
+  {
+   "name": "GasVault",
+   "role": "chassis fund",
+   "chainId": 4663,
+   "address": "0x8D5e5EdCEf7b016c74131CcD0F58D2dd3C708D19",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). | superseded 01.12: the brain subscribed a stale GuardSafeCreated topic — clients never armed; family #4 replaced it.",
+   "semantics": "treasury()"
+  },
+  {
+   "name": "RulesEngine",
+   "role": "brain (the guard guardian)",
+   "chainId": 1597,
+   "address": "0xF82b2E1D6e7B693755C5c123E8de537884821C61",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The mainnet brain: the 1597 cron staleness patrol, per-client price ladders, gas-chunked guardAction orders, the factory onboarding channel. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+   "semantics": "initialized()"
+  },
+  {
+   "name": "Executor",
+   "role": "executor (guard vertical)",
+   "chainId": 4663,
+   "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Re-verifies NOW (freshness, bound) and acts through the clients' safes; admission pulled from the door at action time; the USDG fee income path. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+   "semantics": "guardFactory()"
+  },
+  {
+   "name": "GuardSafeFactory",
+   "role": "the client's door",
+   "chainId": 4663,
+   "address": "0xc643bA9D0Cdee65d2eB1BED09B63230974777661",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Spectrum admission (9 measured assets), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+   "semantics": "onboardingPaused()"
+  },
+  {
+   "name": "AssetVault",
+   "role": "chassis pool safe",
+   "chainId": 4663,
+   "address": "0x4f3367267f3f7b922448dBE8Ce726C82b083c882",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+   "semantics": "poolAdapterCount()"
+  },
+  {
+   "name": "GasVault",
+   "role": "chassis fund",
+   "chainId": 4663,
+   "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees). Superseded by the #5 redeploy 03.12 (trend core, duty, the entry lane); decommissioned by unsubscription.",
+   "semantics": "treasury()"
+  },
+  {
+   "name": "GuardSafeFactory",
+   "role": "the client's door",
+   "chainId": 4663,
+   "address": "0xa11AbEC935FD0b6e086e58C34e827532250CA514",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Spectrum admission (9 measured assets + the measured tilt: vol scale, accrued yield), three risk presets, client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 by the band-pinned door (the on-chain level rule, the enumerable admission list).",
+   "semantics": "onboardingPaused()"
+  },
+  {
+   "name": "AssetVault",
+   "role": "chassis pool safe",
+   "chainId": 4663,
+   "address": "0x014AC859A582A1A0B58139c4C3Be797A7fb02C43",
+   "generation": "main",
+   "status": "live",
+   "description": "The constructor's first pool-family safe on 4663 (dormant on main: the guard vertical is the family).",
+   "semantics": "poolAdapterCount()"
+  },
+  {
+   "name": "GasVault",
+   "role": "chassis fund",
+   "chainId": 4663,
+   "address": "0x66EB813586e6908907dCAb2D67C741928C736C9E",
+   "generation": "main",
+   "status": "live",
+   "description": "The margin sweep receiver (dormant on main: guard fees are USDG-denominated, extracted via the executor's withdrawGuardFees).",
+   "semantics": "treasury()"
+  },
+  {
+   "name": "EntryBase",
+   "role": "the one-signature entry",
+   "chainId": 8453,
+   "address": "0x0A452505DE752c420AA09fA9D6bf7242B81df776",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The client's USDC permit pulls, the flat fee carves (the registry: fixes only, zero percent; the free door by default), the net rides the typed on-chain Across order (depositV3Now) to the signer's own address on 4663 - never reroutable, principal never rests here (P5). Superseded 03.12 evening by v2b (the finisher recipient + the composable (client, level) message).",
+   "semantics": "feeFlat()"
+  },
+  {
+   "name": "GuardSafeFactory",
+   "role": "the client's door",
+   "chainId": 4663,
+   "address": "0x3c954fF3a8cEbAde067DBEcF7e7Dd330E8D16387",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Spectrum admission (9 measured assets, band-pinned: the door refuses a mismatched level seat - the on-chain 'client picks the level, the algorithm picks the asset' rule), the measured tilt (vol scale, accrued yield), three risk presets, the enumerable admission list (spectrumList), client-owned GuardVaults, the vaultKnown registry the executor pulls. Superseded 03.12 evening by the v3 completion door (the deposit relay + importVault; the pointers moved, the rollback = the pointers back).",
+   "semantics": "spectrumCount()"
+  },
+  {
+   "name": "RulesEngine",
+   "role": "brain (the guard guardian, #5)",
+   "chainId": 1597,
+   "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
+   "generation": "main",
+   "status": "live",
+   "description": "The #5 mainnet brain: the 1597 cron staleness patrol, the trend core (Turtle/Donchian windows on seeded + live day bars), the duty invoice calendar, gas-chunked guardAction orders, the factory onboarding channel; 4 live subscriptions (cron, factory, the armed client feeds). Seeded tapes: 9 assets.",
+   "semantics": "initialized()"
+  },
+  {
+   "name": "Executor",
+   "role": "executor (the guard vertical, #5)",
+   "chainId": 4663,
+   "address": "0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136",
+   "generation": "main",
+   "status": "live",
+   "description": "The #5 executor: re-verifies NOW (freshness, bound) at delivery, admission pulled from the door at action time, acts through the clients' GuardVaults, bills pay-on-delivery + the monthly duty; the USDG fee income path (withdrawGuardFees); coverDebt() hatch for the callback proxy debt.",
+   "semantics": "guardFactory()"
+  },
+  {
+   "name": "Watchdog",
+   "role": "dog (keep-alive, #5)",
+   "chainId": 1597,
+   "address": "0x54111Bb3C9F660064BF6B01C48A58aF800B8884e",
+   "generation": "main",
+   "status": "live",
+   "description": "The #5 patrol: a Cron10000 tick (~2.8h) drives the depot's ward feeding; ears on the brain's and the depot's blacklisting (an instant public bark + a revival order), the depot's DogFed mirror and the LowFund cry. The #4 dog was paused 03.12 (revert burn stopped).",
+   "semantics": "barkCount()"
+  },
+  {
+   "name": "ReliefFund",
+   "role": "depot (keep-alive, #5)",
+   "chainId": 1597,
+   "address": "0x54Ba923379c767E197BA05F5c0dd6e1bb34f0e63",
+   "generation": "main",
+   "status": "live",
+   "description": "The #5 fuel depot: feeds wards by real numbers (SYSTEM reserves - debt): the brain below the 3 REACT floor gets a 2 REACT depositTo portion (the same deposit clears SYSTEM debt - the vendor re-whitelists); the dog's ration 0.05; the supply horizon 30/14/7/3 days; the owner withdraw() exit.",
+   "semantics": "wardCount()"
+  },
+  {
+   "name": "GuardSafeFactory",
+   "role": "the client's door (v3, the completion lane)",
+   "chainId": 4663,
+   "address": "0x49F6099A934a52b53bEDB523300674Ba4E6c94Fa",
+   "generation": "main",
+   "status": "live",
+   "description": "The v3 door: the mirrored spectrum (9 measured assets + presets, 03.12), the provision relay (the vault pulls both legs directly from the source - the door never holds a wei) and importVault (the admission continuity for the v1-minted client seats). The executor's and the brain's factory pointers moved here 03.12 evening.",
+   "semantics": "spectrumCount()"
+  },
+  {
+   "name": "EntryFinisher",
+   "role": "the on-chain completion window",
+   "chainId": 4663,
+   "address": "0x412EDb1F8159D1609466e56c370b07664953e8d8",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The ADR-ENTRY amendment-03.12 completion: receives the client's USDG as the Across recipient (the composable handleV3AcrossMessage - spoke-only, the dumb-handler rule), ranks on the brain's callback (strength = live price / window max, the 10% equality band), creates client-owned seats through the door, buys, deposits via the relay; one seat per callback + the permissionless step() crank; the client's escape hatch. Proven live 03.12: client-2's $12.25 entry completed into AAPL+SPY seats. Superseded 04.12 by finisher-2; silent without a brain ear. Its 0.000289 ETH callback tank is the accepted sunk cost.",
+   "semantics": "door()"
+  },
+  {
+   "name": "EntryBrain",
+   "role": "the entry ear (reactive)",
+   "chainId": 1597,
+   "address": "0xe9393939bCa7d559077c8F8835F600b38e959747",
+   "generation": "main",
+   "status": "conserved",
+   "description": "The additive lane's reactive brain: seeded day tapes (the strict windows), two zero-noise ears on the finisher's events, the idempotent react; on CapitalArrived orders the rank callback, on EntryPlanned the seat callbacks (one per seat, the GUARD_BATCH chunk canon). Fed as a depot ward (floor 0.2/portion 0.1). Decommissioned 04.12 (ears unsubscribed, tx 0xb58c37b6…): superseded by brain-2 (the seat-count fix).",
+   "semantics": "tapedFeedCount()"
+  },
+  {
+   "name": "EntryBase",
+   "role": "the one-signature entry (v2b)",
+   "chainId": 8453,
+   "address": "0xeE85da38A555b7e94c5dcdD7Da1dD05ceb713e7a",
+   "generation": "main",
+   "status": "conserved",
+   "description": "v2b: the typed Across order names the pinned finisher (the modified P5 of ADR-ENTRY: the completion window + the escape hatch) and the message carries (client, level) - the composable pair. An empty message would revert the fill; never empty. Superseded 04.12 by v2c (finisher-2 recipient).",
+   "semantics": "feeFlat()"
+  },
+  {
+   "name": "EntryBase",
+   "role": "v2 (superseded pre-funding)",
+   "chainId": 8453,
+   "address": "0x7689B19793F167FCb68e9Acdc6bc2F658d673243",
+   "generation": "main",
+   "status": "conserved",
+   "description": "Deployed 03.12 with a from-memory USDC pin that turned out wrong - caught by the chain-truth check against the live v1 before any funds moved. Superseded by v2b the same hour; no client funds ever touched it.",
+   "semantics": "feeFlat()"
+  },
+  {
+   "name": "EntryFinisher2",
+   "role": "the on-chain completion window (v2)",
+   "chainId": 4663,
+   "address": "0x5E6D36aC3Fd4300e371c50867925358e06A77AcC",
+   "generation": "main",
+   "status": "live",
+   "description": "The completion lane v2 (04.12): the 23ed04e fix ships live - EntryPlanned carries the seat count in the event DATA, so the brain's seat callbacks are ordered on the real count. Same door v3, same escape hatch; the $10 re-entry proof runs through this one.",
+   "semantics": "door()"
+  },
+  {
+   "name": "EntryBrain2",
+   "role": "the entry ear (reactive, v2)",
+   "chainId": 1597,
+   "address": "0x1CfFB2cee00F2381ceC73CDf2f60aF625E8A480c",
+   "generation": "main",
+   "status": "live",
+   "description": "The lane-2 reactive brain: seeded day tapes (the strict windows), two ears on finisher-2, the seat-count read from the event DATA (the 23ed04e fix). Fed as a depot ward (floor 0.2/portion 0.1); NO bootstrap - the depot feeds it from the first tick.",
+   "semantics": "tapedFeedCount()"
+  },
+  {
+   "name": "EntryBase",
+   "role": "the one-signature entry (v2c)",
+   "chainId": 8453,
+   "address": "0x361d53c4c2D6B91CAAa4941f0d406bb2dfCAC268",
+   "generation": "main",
+   "status": "live",
+   "description": "v2c: the typed Across order names finisher-2 (the modified P5 of ADR-ENTRY) and the message carries (client, level). The $10 re-entry target of the 04.12 demo run.",
+   "semantics": "feeFlat()"
+  }
+ ],
+ "events": [
+  {
+   "name": "LowGas(uint256,uint256)",
+   "contract": "RulesEngine",
+   "chainId": 5318007,
+   "topic0": "0xe99dff165a87cf9da2fcd88b6354aa5b8cd7f450ef979d44a2cee16e6417d836",
+   "meaning": "The brain's reactive-gas reserve fell below target: recalibrate tariffs (there is no refill circuit)."
+  },
+  {
+   "name": "ExecutorLowEth(uint256,uint256)",
+   "contract": "Executor",
+   "chainId": 11155111,
+   "topic0": "0x93c489de073a5d827b45b4e14646a1dadf5e2be50f96dfaededb2ed95e317930",
+   "meaning": "The executor's ETH tank is below threshold: callback delivery at risk."
+  },
+  {
+   "name": "HorizonAlert(uint256,uint256,uint256,uint8)",
+   "contract": "ReliefFund",
+   "chainId": 5318007,
+   "topic0": "0x3281184b60902b5a4ced3645bebc051413971de4b5975765aefc78d0e8dda225",
+   "meaning": "Fuel horizon warning: days of feeding left at the current burn rate."
+  },
+  {
+   "name": "LowFund(uint256,uint256)",
+   "contract": "ReliefFund",
+   "chainId": 5318007,
+   "topic0": "0x1c76b1eb5db7fa5763cebf51d38f1cddbc2b3c129bcb46a785535947132532cb",
+   "meaning": "Depot reserve below floor."
+  },
+  {
+   "name": "RuleSet(bytes32,uint256,uint256,bool,uint64)",
+   "contract": "RulesEngine",
+   "chainId": 5318007,
+   "topic0": "0xa273342583fc96f7996963be3b79b7d5bded50aecce3e1e2740bee5dc97aff8f",
+   "meaning": "A rule was configured: (chain, topic0, active, cooldown)."
+  },
+  {
+   "name": "RuleFired(uint256,uint256,uint256)",
+   "contract": "RulesEngine",
+   "chainId": 5318007,
+   "topic0": "0x52b23e4c265ed610676f71e03d1577f51b80a63bf477a7b28e6da0ff0fdf4b4b",
+   "meaning": "The brain reacted to an origin event and dispatched a callback."
+  },
+  {
+   "name": "Subscribed(uint256,address,uint256)",
+   "contract": "RulesEngine",
+   "chainId": 5318007,
+   "topic0": "0xad24110dc4e3726555debcc81d3781cc9bc21a42b15c56fd9c90177a1a100717",
+   "meaning": "A new subscription is live: (chainId, origin emitter, topic0)."
+  },
+  {
+   "name": "Rebalanced(address,uint256,uint256)",
+   "contract": "Executor",
+   "chainId": 11155111,
+   "topic0": "0x3645b7cfbb41ac8e6dcc3c4877ede2c60b467a0374b7a7fc7563f0a09580999e",
+   "meaning": "Capital moved between pools: (sender, origin block, amount)."
+  },
+  {
+   "name": "MarginSwept(uint256)",
+   "contract": "Executor",
+   "chainId": 11155111,
+   "topic0": "0xb3597149a593cde2f9a30fe1c0e1e4e5bf68f2b7528af95d342becbc0ab7039b",
+   "meaning": "Margin above the tank target was swept into the fund."
+  },
+  {
+   "name": "VaultUnpaid(address)",
+   "contract": "Executor",
+   "chainId": 11155111,
+   "topic0": "0x65c2c54accac5e2609c6612bdb7697286507174b337fdd01c3799de282970943",
+   "meaning": "A serviced safe could not be billed (fee cap reached)."
+  },
+  {
+   "name": "FeeAccrued(uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0xb42056c053e059683baf30e86a45ffb4bfb6763f140678f37f03d70b184d9375",
+   "meaning": "Service fee accrued on a safe (accounting debt, settled at cash events)."
+  },
+  {
+   "name": "FeesCollected(address,uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0x9dc46f23cfb5ddcad0ae7ea2be38d47fec07bb9382ec7e564efc69e036dd66ce",
+   "meaning": "Accrued fees were settled and sent."
+  },
+  {
+   "name": "VaultDeposit(address,address,uint256,uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0xc6aafc21f601c016a9b2eb0b269eb49d7f18fbd5725c47cbe344d659b282db1e",
+   "meaning": "A deposit into the safe: (sender, owner, assets, shares)."
+  },
+  {
+   "name": "VaultRedeem(address,address,address,uint256,uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0xfaa50874857697b85b18a6a5d3c78bef6e9ce5295efd996d04ada5aff096af5b",
+   "meaning": "A redeem from the safe: (sender, receiver, owner, assets, shares)."
+  },
+  {
+   "name": "Deposited(address,uint256,uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0x73a19dd210f1a7f902193214c0ee91dd35ee5b4d920cba8d519eca65a7b488ca",
+   "meaning": "Native cash into the system (part may go to the treasury)."
+  },
+  {
+   "name": "Withdrawn(address,uint256)",
+   "contract": "AssetVault",
+   "chainId": 11155111,
+   "topic0": "0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5",
+   "meaning": "Cash out of the system: the owner exit that always works."
+  },
+  {
+   "name": "WatchdogAlert(uint256,uint256,bool)",
+   "contract": "Watchdog",
+   "chainId": 5318007,
+   "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
+   "meaning": "Patrol missed a pulse (or recovery detected)."
+  },
+  {
+   "name": "Revived(address,uint256,uint256)",
+   "contract": "ReliefFund",
+   "chainId": 5318007,
+   "topic0": "0x25253127184eb06d3a5ccf546175dbbda69566a030ac9f60ed5018411ed69f48",
+   "meaning": "SYSTEM debt was covered and delivery resumed: (target, debt, topUp)."
+  },
+  {
+   "name": "FuelOrdered(uint256,uint8)",
+   "contract": "FuelConverter",
+   "chainId": 5318007,
+   "topic0": "0x35270f7dee23a34e79ab65229f916124b837f481f1f271cbc2a5e06800de6477",
+   "meaning": "The auto-crane placed a fuel purchase order."
+  },
+  {
+   "name": "FuelBought(uint256,address)",
+   "contract": "FuelConverter",
+   "chainId": 5318007,
+   "topic0": "0x53a1b55d722533fbf12635119e63ac4462c3dab40f7971f9e1baaa07c19e50ef",
+   "meaning": "Fuel bought: ethSpent credited against the fund."
+  },
+  {
+   "name": "PurchasePulled(address,uint256)",
+   "contract": "GasVault",
+   "chainId": 11155111,
+   "topic0": "0x154579796f109b0295f005469ac360177276b7d4b0e47f993db48096fa79cf7b",
+   "meaning": "The buyer pulled purchase funds from the fund (bounded by earned)."
+  },
+  {
+   "name": "GuardFired(uint8,address,uint256,uint256,uint8)",
+   "contract": "RulesEngine",
+   "chainId": 1597,
+   "topic0": "0x697f107ccba148e04a577a4d38fa685cf533a840428b0aeabd83736437f96d6d",
+   "meaning": "The brain computed a guard step: (kind, feed, chain, price, anchor, rung) - the WHEN half of the causal tape."
+  },
+  {
+   "name": "GuardActed(uint8,address,uint256,uint256,uint256)",
+   "contract": "Executor",
+   "chainId": 4663,
+   "topic0": "0x56934e480b34c0cd11f6c3c4222a61ba8f7a7b5236e024eb1f3820dab5aee5ff",
+   "meaning": "The executor acted on a delivered order: (kind, asset, price, amountIn, amountOut) - the HOW-MUCH half; the tape row GuardFired -> GuardActed."
+  },
+  {
+   "name": "GuardSkipped(uint8,address,address,uint8)",
+   "contract": "Executor",
+   "chainId": 4663,
+   "topic0": "0x1b686f67d24f85d32e90163096fba0e259becde92151dc3f8f9c41d885922e06",
+   "meaning": "A delivered order was skipped with a reason code (recovered price, stale feed, paused, duty stopped) - quiet discipline, no paid panic."
+  },
+  {
+   "name": "GuardSafeCreated(address,address,address,address,uint8,uint256,uint256,uint256)",
+   "contract": "GuardSafeFactory",
+   "chainId": 4663,
+   "topic0": "0xe509bffd4c812efe9999b15a073d55254016ebe766dd1d4abca949909111ffc3",
+   "meaning": "A client's guard seat was created by the door: the event the brain arms itself on (reactive onboarding, zero operator hands)."
+  },
+  {
+   "name": "EntryOrdered(address,uint8,uint256,uint256,uint256)",
+   "contract": "EntryBase",
+   "chainId": 8453,
+   "topic0": "0x0caa552706f338285a5667d85922ea5b4b7c8aed458c188e81e80a67bfd94da3",
+   "meaning": "The one-signature entry: the client's USDC permit pulled, the flat fee carved, the typed on-chain Across order placed (recipient = the signer only)."
+  },
+  {
+   "name": "Fed(address,uint256,uint256)",
+   "contract": "ReliefFund",
+   "chainId": 1597,
+   "topic0": "0x561cec2b400d5771cc9444b53f9a58237109038af047dbaf284406b5632c4f7e",
+   "meaning": "The depot fed a ward by real numbers: (ward, portion, balanceAfter) - the keep-alive heartbeat; the brain's feeding lands here."
+  },
+  {
+   "name": "DogFed(address,uint256,uint256)",
+   "contract": "ReliefFund",
+   "chainId": 1597,
+   "topic0": "0x9f3bed414b64e23c3983605c6c6d73a2f51066b84153a7ce530aa87f9dc95ff3",
+   "meaning": "The depot fed the dog itself: (ration, reservesAfter) - the patrol's own supply report (the dog's honest balance mirror)."
+  },
+  {
+   "name": "LowFund(uint256,uint256)",
+   "contract": "ReliefFund",
+   "chainId": 1597,
+   "topic0": "0x1c76b1eb5db7fa5763cebf51d38f1cddbc2b3c129bcb46a785535947132532cb",
+   "meaning": "The depot's native balance fell below minReserve: the top-up signal (repeats every tick while low - the system does not die silently)."
+  },
+  {
+   "name": "HorizonAlert(uint256,uint256,uint256,uint8)",
+   "contract": "ReliefFund",
+   "chainId": 1597,
+   "topic0": "0x3281184b60902b5a4ced3645bebc051413971de4b5975765aefc78d0e8dda225",
+   "meaning": "The fuel supply horizon crossed a 30/14/7/3-day level: (daysLeft, balance, burnRatePerDay, level) - the honest reserve cry."
+  },
+  {
+   "name": "WatchdogAlert(uint256,uint256,bool)",
+   "contract": "Watchdog",
+   "chainId": 1597,
+   "topic0": "0x503d44cb185eaa1e7a92318f5e5463b6c5b7cf6d7d336e64d5603d8dfba33150",
+   "meaning": "The dog barked (or reported recovery): (lastPulseBlock, currentBlock, isRecovery) - the public alarm channel."
+  },
+  {
+   "name": "CapitalArrived(address,uint8,uint256)",
+   "contract": "EntryFinisher",
+   "chainId": 4663,
+   "topic0": "0xea4a47e8a0374e62c693f257f1a0f3c72412c1e26bdb7245868232c6deb399f5",
+   "meaning": "The composable fill landed in the completion window: (client, level, amount) - the entry brain's trigger."
+  },
+  {
+   "name": "EntryPlanned(address,uint8,uint8)",
+   "contract": "EntryFinisher",
+   "chainId": 4663,
+   "topic0": "0xa75d079d4fb43bc29169295a3bafba5d1c4db7ed6e0e7143337922083bc761d0",
+   "meaning": "The rank is stored: (client, level, seats) - the brain orders one seat callback per seat on this."
+  },
+  {
+   "name": "SeatCompleted(address,uint8,address,address,uint256)",
+   "contract": "EntryFinisher",
+   "chainId": 4663,
+   "topic0": "0x61f04cfa55bbcc0e8f3d44d895736010e9e6701236258ea8e2d2ead06660056f",
+   "meaning": "One seat done: the client-owned vault funded (both legs) - the completion tape row."
+  },
+  {
+   "name": "EntryCompleted(address,uint8,uint8)",
+   "contract": "EntryFinisher",
+   "chainId": 4663,
+   "topic0": "0x0a4096f437fb1009483062529e49bffb84b68f16c76226eca3ff0f1ef82eb2ad",
+   "meaning": "The whole entry completed: the window is empty, the money sits in the client's own vaults."
+  },
+  {
+   "name": "Escaped(address,uint256)",
+   "contract": "EntryFinisher",
+   "chainId": 4663,
+   "topic0": "0x269e83aa344ca69d7f595443a570fe10986bbbbfe4db21d485b7634ede2405fe",
+   "meaning": "The client pulled his un-completed window credit - the escape hatch, always works."
+  },
+  {
+   "name": "PlanOrdered(address,uint8,uint256)",
+   "contract": "EntryBrain",
+   "chainId": 1597,
+   "topic0": "0x7de2b6b7f8241779db1c65dd804a53b1f786f4527e0406ff55bf8abcd3c2f5dc",
+   "meaning": "The brain reacted to the arrival and ordered the rank callback (the rvm slot injects the sender)."
+  },
+  {
+   "name": "SeatsOrdered(address,uint8)",
+   "contract": "EntryBrain",
+   "chainId": 1597,
+   "topic0": "0xd2c6d290254e8fcec2032ce23cf901a30ee97275e4ad1cb70b0df2abeebed880",
+   "meaning": "The brain ordered the seat callbacks - one per seat (the chunk canon)."
+  }
+ ],
+ "evidence": {
+  "demoCapitalCircle": {
+   "note": "The full product loop live, 03.12: a TSLA exit -> Across to Base -> ONE signature (permit -> EntryOrdered -> FundsDeposited) -> the algorithm picked AAPL+SPY (level 1) -> client-owned seats armed by the brain. Dossier: internal evidence (demo-circle-0312.md).",
+   "entryTx": "0x296f3086bfd8687da544f393831cc7c2b2e6b767053d1e9335c4a164980a4fd8"
+  },
+  "keepAliveWiring": {
+   "note": "The keep-alive pair merged into family #5 (03.12 evening, the #4 recipe byte-for-byte): deploy -> init -> wards (brain 3/2, dog 0.3/0.2) -> policies zeroed -> burnRate 2.6/day -> funding (dog 0.3, depot 10.2 REACT). The #4 dog paused the same evening (revert burn stopped).",
+   "dogDeploy": "0x0e35bf428cc55406d9c7b4d2bba0276c72e8b9a8376dd7b21cd45502f35798ca",
+   "depotDeploy": "0xacbf965fb60f6bb2e2e9b679460a45794db5dd1a35115bb5b993a3e15fb10358",
+   "brainWard": "0x01af08ee9c6fb9231ddb52a592d6a094cfe05150234f7ca7c68d34eb562d4ebd",
+   "dogBootstrap": "0x62e315ac1d4e6392a5b1ca5d6c0de4a15865e31a5578bf28b09a6170cf1a1144",
+   "depotFunding": "0x31a0835dc71d4da2cf7d2bb4c4c295414e9fb4b3cbcdf4dca3052122b525c219",
+   "dog4Pause": "0x93347a6c1b08dfcdd0ab9945e8d149be64a41ba10e1cb59f3a5f77d646d9874f"
+  },
+  "note": "The live stand is monitored by the sensor; counters are readable on-chain (see the events above).",
+  "completionCircle": {
+   "note": "The on-chain completion lane proven live 03.12 (client-2, level 1, $12.25): the TSLA sale -> the bridge to Base -> ONE signature (permit -> EntryOrdered -> the typed Across order) -> the composable fill (CapitalArrived) -> the brain's rank callback (EntryPlanned: AAPL+SPY by the algorithm) -> the seat executions (the crank path: the vendor's callback gas ceiling is the open question, documented) -> client-2-owned seats armed by brain #5.",
+   "entryTx": "0x94acaab152ad2d2a1eebcce4ad6e90aaa9f2a8d7c76321630003e910781f6ea6",
+   "fillTx": "0x96e848b3b9419d25a20cd187aa970c064032e9115726324dcc088590e9bb9aa1",
+   "planCallbackTx": "0x63449b0a1b87328b666e288cd6988d530ff5d8efa97876077325c2c18c72aea1",
+   "brainReactPlan": "0x51a740a0c1a8bae23ec3567844dbe5d89fd0bcfb8c7ca86d6bb20ee6f29f7844",
+   "brainReactSeats": "0x957a82b13da68e3479b126102d71f0f9faa0a410b8eee1a48d4f9d7b015b363a",
+   "seat0Crank": "0xd14310d98f619e6fd1d9b13e8ea9d632072ed4cc1ddff0d17482a2bca127f1fd",
+   "seat1CrankByTheClient": "0xd6e5e04c5038cf42018998287ce54f7459f2baa316fa5d08363e8f5beb67372e",
+   "tslaSale": "0x3dd3e0646a4e08826bbcea94f7d972ab9907135337b1cb2addd22cc4d2870d2e",
+   "bridgeDeposit": "0x2fb164a1d560edbe873b2508692772e68e84a71355d8cfd6a5e0276b831a6cd1"
+  }
+ },
+ "links": {
+  "repo": "https://github.com/grottnnov/reactorvault",
+  "license": "MIT",
+  "quickstart": "README.md - Quickstart (an hour, testnet from zero)"
+ }
 }
