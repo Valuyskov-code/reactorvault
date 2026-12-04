@@ -2,15 +2,24 @@
 pragma solidity ^0.8.29;
 
 import {Test} from "forge-std/Test.sol";
-import {RefuelBuyer} from "../src/RefuelBuyer.sol";
+import {RefuelBuyer, IPoolManager} from "../src/RefuelBuyer.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {MockCallbackProxy} from "./mocks/MockCallbackProxy.sol";
+
+/// @dev Mock StateView: the live slot0 of the REACT/USDC pool.
+contract MockStateView {
+    uint160 public sqrtP = 1881543911109891366254092364612842431;
+
+    function getSlot0(bytes32) external view returns (uint160, int24, uint24) {
+        return (sqrtP, 339677, 2048500);
+    }
+}
 
 /// @dev Mock PoolManager: unlock() drives the caller's callback; swap
 ///      returns the packed BalanceDelta at the live-measured rate
 ///      (564 wREACT per USDC, the 04.12 probe's pool state); take()
 ///      pays the wREACT out.
-contract MockPoolManager {
+contract MockPoolManager is IPoolManager {
     uint256 public rate = 564e12; // wREACT-wei per USDC-unit
     MockERC20 public wreact;
     uint256 public swapCount;
@@ -26,25 +35,23 @@ contract MockPoolManager {
         return ret;
     }
 
-    function swap(
-        address,
-        address,
-        uint24,
-        int24,
-        address,
-        bool zeroForOne,
-        int256 amountSpecified,
-        uint160,
-        bytes calldata
-    ) external returns (int256 balanceDelta) {
-        require(zeroForOne, "USDC -> wREACT direction");
+    function swap(IPoolManager.Key calldata, IPoolManager.Params calldata params, bytes calldata)
+        external
+        returns (int256 balanceDelta)
+    {
+        require(params.zeroForOne, "USDC -> wREACT direction");
+        require(params.sqrtPriceLimitX96 == 4295128741, "the v4 price limit (MIN+1, not zero)");
+        int256 amountSpecified = params.amountSpecified;
         require(amountSpecified < 0, "exact input");
         uint256 usdcIn = uint256(-amountSpecified);
         uint256 out = usdcIn * rate;
         swapCount += 1;
-        // pack: amount0 = -usdcIn (low 128 = 2^128 - usdcIn), amount1 = +out (high 128)
-        uint256 low = (uint256(1) << 128) - usdcIn; // two's complement of -usdcIn, 128-bit
-        return int256((uint256(out) << 128) | low);
+        // the v4 BalanceDelta layout (the live receipt lesson): the
+        // input currency rides the HIGH half (negative: paid), the
+        // output the LOW half (positive: received)
+        uint256 low = out;
+        uint256 high = (uint256(1) << 128) - usdcIn; // two's complement of -usdcIn
+        return int256((high << 128) | low);
     }
 
     function settle() external payable returns (uint256) {
@@ -87,6 +94,7 @@ contract RefuelBuyerTest is Test {
     MockERC20 usdc;
     MockERC20 wreact;
     MockPoolManager pool;
+    MockStateView stateView;
     MockBridge bridge;
     MockCallbackProxy proxy;
     RefuelBuyer buyer;
@@ -101,11 +109,20 @@ contract RefuelBuyerTest is Test {
         usdc = new MockERC20("USDC", 6);
         wreact = new MockERC20("REACT", 18);
         pool = new MockPoolManager(wreact);
+        stateView = new MockStateView();
         bridge = new MockBridge();
         proxy = new MockCallbackProxy();
         vm.prank(owner);
         buyer = new RefuelBuyer(
-            proxy, converter, address(usdc), address(wreact), address(pool), address(bridge), depot, CAP
+            proxy,
+            converter,
+            address(usdc),
+            address(wreact),
+            address(pool),
+            address(stateView),
+            address(bridge),
+            depot,
+            CAP
         );
         // the operator's float: USDC reserve, wREACT liquidity in the
         // "pool" (the mock's stack), ETH for the bridge fees

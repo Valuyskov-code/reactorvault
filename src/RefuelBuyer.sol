@@ -21,22 +21,33 @@ interface IBridge {
     function gas_fee() external view returns (uint256);
 }
 
-/// @dev The Uniswap v4 PoolManager (Base, the verified ABI):
-///      unlock(data) -> our unlockCallback; swap returns the packed
-///      BalanceDelta (amount0 in the low 128 bits, amount1 in the high).
+/// @dev The Uniswap v4 PoolManager (Base, the VERIFIED ABI - tuple
+///      arguments exactly as deployed): unlock(data) -> our
+///      unlockCallback; swap((poolKey),(params),hookData) returns the
+///      packed BalanceDelta (amount0 in the low 128 bits, amount1 high).
+/// @dev The Uniswap v4 StateView: the live pool slot (the minOut floor).
+interface IStateView {
+    function getSlot0(bytes32 poolId) external view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee);
+}
+
 interface IPoolManager {
+    struct Key {
+        address currency0;
+        address currency1;
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+    }
+
+    struct Params {
+        bool zeroForOne;
+        int256 amountSpecified; // negative = exact input
+        uint160 sqrtPriceLimitX96; // zero = no limit
+    }
     function unlock(bytes calldata data) external returns (bytes memory);
-    function swap(
-        address currency0,
-        address currency1,
-        uint24 fee,
-        int24 tickSpacing,
-        address hooks,
-        bool zeroForOne,
-        int256 amountSpecified,
-        uint160 sqrtPriceLimitX96,
-        bytes calldata hookData
-    ) external returns (int256 balanceDelta);
+    function swap(Key calldata key, Params calldata params, bytes calldata hookData)
+        external
+        returns (int256 balanceDelta);
     function settle() external payable returns (uint256);
     function take(address currency, address to, uint256 amount) external;
 }
@@ -97,9 +108,16 @@ contract RefuelBuyer is AbstractCallback {
     /// @notice The total wREACT this buyer ever bridged (the audit trail).
     uint256 public totalBridged;
 
-    /// @dev The 04.12-measured live pool price: ~564 wREACT per USDC;
-    ///      the 3% demo-scale slippage floor on the minOut.
-    uint256 private constant _PRICE_RAW = 564e12; // wREACT-wei per USDC-unit
+    /// @dev Uniswap v4 TickMath.MIN_SQRT_PRICE + 1: the widest valid
+    ///      price limit for a zeroForOne exact-input swap (zero is NOT
+    ///      "no limit" in v4 - it reverts PriceLimitOutOfBounds, the
+    ///      live 04.12 lesson).
+    uint160 private constant _MIN_SQRT_LIMIT = 4295128741;
+
+    /// @dev The 3% demo-scale slippage floor on the live slot0 price
+    ///      (the pool price moved 4x within a day of thin liquidity:
+    ///      a hardcoded price is a trap, the chain is the source).
+    IStateView public immutable stateView;
     uint256 private constant _SLIPPAGE_BPS = 300;
 
     event Refueled(uint256 usdcIn, uint256 wreactOut, uint256 uniqueish, uint256 feePaid);
@@ -111,10 +129,12 @@ contract RefuelBuyer is AbstractCallback {
         address usdc_,
         address wreact_,
         address poolManager_,
+        address stateView_,
         address bridge_,
         address depot_,
         uint256 refuelCap_
     ) AbstractCallback(callbackProxy_, converter_) {
+        stateView = IStateView(stateView_);
         owner = msg.sender;
         usdc = IERC20Minimal(usdc_);
         wreact = IERC20Minimal(wreact_);
@@ -157,8 +177,7 @@ contract RefuelBuyer is AbstractCallback {
 
         // the swap, the settle and the take all happen inside the
         // unlock frame; the exact-input semantics bound the outflow
-        UnlockPayload memory p =
-            UnlockPayload({usdcIn: usdcIn, minOut: (usdcIn * _PRICE_RAW * (10_000 - _SLIPPAGE_BPS)) / 10_000});
+        UnlockPayload memory p = UnlockPayload({usdcIn: usdcIn, minOut: _minOut(usdcIn)});
         poolManager.unlock(abi.encode(p));
 
         // The Token Portal hop: native REACT to the depot on 1597.
@@ -186,17 +205,39 @@ contract RefuelBuyer is AbstractCallback {
         require(msg.sender == address(poolManager), "only the PoolManager");
         UnlockPayload memory p = abi.decode(data, (UnlockPayload));
         // exact input: amountSpecified negative; no price limit
-        int256 delta = poolManager.swap(
-            currency0, currency1, poolFee, poolTickSpacing, address(0), true, -int256(p.usdcIn), 0, ""
-        );
-        int128 amount0 = int128(delta); // negative: USDC we owe
-        int128 amount1 = int128(delta >> 128); // positive: wREACT ours
-        uint256 out = uint256(int256(amount1));
+        IPoolManager.Key memory key = IPoolManager.Key({
+            currency0: currency0, currency1: currency1, fee: poolFee, tickSpacing: poolTickSpacing, hooks: address(0)
+        });
+        IPoolManager.Params memory sp = IPoolManager.Params({
+            zeroForOne: true, amountSpecified: -int256(p.usdcIn), sqrtPriceLimitX96: _MIN_SQRT_LIMIT
+        });
+        int256 delta = poolManager.swap(key, sp, "");
+        // the v4 BalanceDelta layout, read off the LIVE receipt: the
+        // input currency rides the HIGH half (negative: paid out),
+        // the output currency the LOW half (positive: received)
+        int128 paid = int128(delta >> 128); // negative: the USDC we paid
+        int128 got = int128(delta); // positive: the wREACT we earned
+        uint256 owed = uint256(-int256(paid));
+        uint256 out = uint256(int256(got));
         if (out < p.minOut) revert TooLittleOut(out, p.minOut);
-        usdc.transfer(address(poolManager), uint256(-int256(amount0)));
+        usdc.transfer(address(poolManager), owed);
         poolManager.settle();
         poolManager.take(currency1, address(this), out);
         return "";
+    }
+
+    /// @dev The live slot0 price floor: wREACT-wei per USDC-unit at 3%
+    ///      (the pool moved 4x within a day of thin liquidity: a
+    ///      hardcoded price is a trap, the chain is the source).
+    function _minOut(uint256 usdcIn) internal view returns (uint256) {
+        (uint160 sqrtP,,) = stateView.getSlot0(_poolId());
+        uint256 priceRaw = (uint256(sqrtP) * sqrtP) >> 192;
+        return (usdcIn * priceRaw * (10_000 - _SLIPPAGE_BPS)) / 10_000;
+    }
+
+    /// @dev poolId = keccak(abi.encode(poolKey)) — the v4 canon.
+    function _poolId() internal view returns (bytes32) {
+        return keccak256(abi.encode(currency0, currency1, poolFee, poolTickSpacing, address(0)));
     }
 
     // ------------------------------------------------------------- owner
