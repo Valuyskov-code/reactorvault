@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T14:51:52Z",
+ "generated": "2026-12-04T16:17:08Z",
  "rows": [
   {
    "ts": "2026-12-03",
@@ -119,6 +119,20 @@
    "event": "DepotRefilled",
    "tx": "0x75f0e208d8c106293cd1f43d92972e46556b907e9b61312ecfb942e31d787864",
    "note": "the depot: 7.35 -> 850.20 REACT (~a year of family burn). Set it and forget it: the fuel loop is closed - RefuelConverter + RefuelBuyer automate this hop"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "Base",
+   "event": "Refueled",
+   "tx": "0x0472bfd767c98588f85a3da5cbec29634dc0aed87ffe1bfe2fbdc023b0372853",
+   "note": "THE AUTO-FAUCET, fully live: the buyer swapped $2 of the operational float for 1135 wREACT straight through the Uniswap v4 PoolManager and bridged them via the Token Portal"
+  },
+  {
+   "ts": "2026-12-04",
+   "chain": "1597",
+   "event": "DepotRefilled (again)",
+   "tx": "0x0472bfd767c98588f85a3da5cbec29634dc0aed87ffe1bfe2fbdc023b0372853",
+   "note": "the depot: 831 -> 1965.9 REACT, delivered by the contracts themselves (RefuelConverter 0x846a\u2026 + RefuelBuyer 0xe939\u2026). The outer fuel loop is closed and autonomous: set it and forget it, for real"
   }
  ]
 }

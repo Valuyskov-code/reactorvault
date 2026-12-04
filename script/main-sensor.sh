@@ -33,6 +33,7 @@ FUND=${MAIN_FUND:-}
 FIN=${MAIN_FINISHER:-}
 # the demo baskets: the 04.12 re-entry seats (the completion-lane v2 circle;
 # the 03.12 seats were withdrawn 04.12 morning — the exit proof)
+USDG=0x5fc5360d0400a0fd4f2af552add042d716f1d168
 C1_VAULT=0x39c25b7a52a6582a62e458a1f70135413dc6274c
 C1_VAULT2=0x78d0b1e710a9a0058dae46072e0a97e0ce2335d5
 C2_VAULT=0x3dd207debbca0d327ad4392435dfb863f49f37fd
@@ -57,7 +58,10 @@ brain_debt=$(num "$(cast call $OMNI 'debt(address)(uint256)' $BRAIN --rpc-url $R
 tank=$(num "$(cast balance $EXEC --rpc-url $RPC_RH 2>/dev/null)")
 exec_debt=$(num "$(cast call $PROXY 'debt(address)(uint256)' $EXEC --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
 c1_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C1_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c1_spy=$(num "$(cast call $SPY 'balanceOf(address)(uint256)' $C1_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+# the SPY seats were closed by the clients' $1 demo withdrawals (04.12
+# evening: the exit-always-works proof, stable returned); they are
+# stable-only seats now - the metric follows the seat's nature
+c1_spy=$(python3 -c "print(int('$(cast call $USDG 'balanceOf(address)(uint256)' $C1_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')')/1e6)")
 tape_bars=$(cast call $BRAIN 'tapeBarsOf(uint256,address)(uint256)' 4663 $TSLA_FEED --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')
 tape_bars=${tape_bars:-0}
 subs_ok=$(cast call $BRAIN 'guardFactories(uint256)(address)' 4663 --rpc-url $RPC_MAIN 2>/dev/null | tr -d '[:space:]')
@@ -68,14 +72,14 @@ chk "brain debt" "$brain_debt" 0 gt
 chk "executor tank (ETH)" "$tank" 0.0005
 chk "executor proxy debt (ETH)" "$exec_debt" 0 gt
 chk "client1 AAPL seat" "$c1_aapl" 0.0001
-chk "client1 SPY seat" "$c1_spy" 0.0001
+chk "client1 stable seat" "$c1_spy" 3.0
 chk "brain TSLA tape bars" "$tape_bars" 1
 
 # --- the entry lane (03.12): the finisher's window + client-2's seats ---
 c2_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C2_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c2_spy=$(num "$(cast call $SPY 'balanceOf(address)(uint256)' $C2_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
+c2_spy=$(python3 -c "print(int('$(cast call $USDG 'balanceOf(address)(uint256)' $C2_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')')/1e6)")
 chk "client2 AAPL seat" "$c2_aapl" 0.0001
-chk "client2 SPY seat" "$c2_spy" 0.0001
+chk "client2 stable seat" "$c2_spy" 3.0
 if [ -n "$FIN" ]; then
   fin_tank=$(num "$(cast balance $FIN --rpc-url $RPC_RH 2>/dev/null)")
   chk "finisher tank (ETH)" "$fin_tank" 0.00005
