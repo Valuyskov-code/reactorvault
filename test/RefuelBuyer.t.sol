@@ -54,6 +54,12 @@ contract MockPoolManager is IPoolManager {
         return int256((high << 128) | low);
     }
 
+    function sync(address) external {
+        syncCount += 1;
+    }
+
+    uint256 public syncCount;
+
     function settle() external payable returns (uint256) {
         settledUsdc += msg.value;
         return msg.value;

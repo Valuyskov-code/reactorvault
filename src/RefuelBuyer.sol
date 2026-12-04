@@ -48,6 +48,7 @@ interface IPoolManager {
     function swap(Key calldata key, Params calldata params, bytes calldata hookData)
         external
         returns (int256 balanceDelta);
+    function sync(address currency) external;
     function settle() external payable returns (uint256);
     function take(address currency, address to, uint256 amount) external;
 }
@@ -220,6 +221,7 @@ contract RefuelBuyer is AbstractCallback {
         uint256 owed = uint256(-int256(paid));
         uint256 out = uint256(int256(got));
         if (out < p.minOut) revert TooLittleOut(out, p.minOut);
+        poolManager.sync(currency0); // pin the PRE-transfer reserve (the v4 order: sync, pay, settle)
         usdc.transfer(address(poolManager), owed);
         poolManager.settle();
         poolManager.take(currency1, address(this), out);
