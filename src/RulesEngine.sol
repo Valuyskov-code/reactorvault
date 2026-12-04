@@ -92,7 +92,7 @@ contract RulesEngine is AbstractReactive {
 
     /// @dev 3-arg AnswerUpdated topic0 (canon: subscribe to the
     ///      emitter aggregator, never the proxy).
-    uint256 public constant ANSWER_UPDATED_TOPIC = 0x0559884fd3a460db3073b7fc96cc77986f16e378210ded43186175bf646fc5f;
+    uint256 public constant ANSWER_UPDATED_TOPIC = 0x0559884fd3a460db3073b7fc896cc77986f16e378210ded43186175bf646fc5f;
 
     /// @dev GuardSafeCreated(client indexed, vault indexed, asset
     ///      indexed, feed, level, entryRef, packedLadder, packedOps) —

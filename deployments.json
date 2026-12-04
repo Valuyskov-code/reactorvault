@@ -300,8 +300,8 @@
    "chainId": 1597,
    "address": "0x69fFF7C44763918C0399991928F421654AF21D7A",
    "generation": "main",
-   "status": "live",
-   "description": "The #5 mainnet brain: the 1597 cron staleness patrol, the trend core (Turtle/Donchian windows on seeded + live day bars), the duty invoice calendar, gas-chunked guardAction orders, the factory onboarding channel; 4 live subscriptions (cron, factory, the armed client feeds). Seeded tapes: 9 assets.",
+   "status": "conserved",
+   "description": "The #5 mainnet brain: the 1597 cron staleness patrol, the trend core (Turtle/Donchian windows on seeded + live day bars), the duty invoice calendar, gas-chunked guardAction orders, the factory onboarding channel; 4 live subscriptions (cron, factory, the armed client feeds). Seeded tapes: 9 assets. Decommissioned 04.12 evening: its ANSWER_UPDATED_TOPIC carried a one-character hand-copy error (0x…fc96cc… vs the canonical 0x…fc896cc…) - the feed ear was born muted (lastUpdateTs==0 forever, found live). Superseded by the brain-6 redeploy with the canonical topic; all four ears live-proven by MCP.",
    "semantics": "initialized()"
   },
   {
@@ -433,6 +433,16 @@
    "status": "live",
    "description": "The outer fuel loop's hand on Base (04.12, live-proven): converts the USDC float into wREACT directly through the Uniswap v4 PoolManager (sync-transfer-settle, no router, no Permit2 seam) and bridges it via the Reactive Token Portal - native REACT lands at the depot on 1597. The live run 0x0472bfd7…: $2 of float -> 1135 wREACT -> 1965.9 REACT at the depot. The bridge fee rides the same-block invariant (block.basefee x gas_fee(), multiplier 1).",
    "semantics": "depot()"
+  },
+  {
+   "name": "RulesEngine",
+   "role": "brain (the #6 redeploy)",
+   "chainId": 1597,
+   "address": "0x6A66243c91D6FaF475ae325C9d94826EE82AFD40",
+   "generation": "main",
+   "status": "live",
+   "description": "The #6 brain (04.12 evening): the ANSWER_UPDATED_TOPIC seam fix - the canonical keccak of the 3-arg signature, guarded by a unit seam test (the GuardSafeCreated lesson applied to the price ear). The cron staleness patrol, the factory channel (reactive self-onboarding), the AAPL+SPY feed ears on the canonical topic, 4 client guard rules armed, fed as a depot ward (3/2).",
+   "semantics": "initialized()"
   }
  ],
  "events": [

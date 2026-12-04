@@ -120,3 +120,19 @@ contract RefuelConverterTest is Test {
 
     event RefuelOrdered(uint256 depotBalance, uint8 level);
 }
+
+contract AnswerUpdatedTopicSeamTest is Test {
+    /// @dev The seam lesson, applied to the price ear: the brain's
+    ///      ANSWER_UPDATED_TOPIC must equal the CANONICAL keccak of the
+    ///      declared 3-arg signature — one lost hex character in a
+    ///      hand-copied constant silently muted the whole feed ear
+    ///      (found live 04.12: lastUpdateTs==0 forever).
+    function test_Seam_AnswerUpdatedTopicIsCanonical() public pure {
+        bytes32 k = keccak256(bytes("AnswerUpdated(int256,uint256,uint256)"));
+        assertEq(
+            uint256(k),
+            0x0559884fd3a460db3073b7fc896cc77986f16e378210ded43186175bf646fc5f,
+            "the canonical AnswerUpdated topic0 (the live 04.12 logs)"
+        );
+    }
+}

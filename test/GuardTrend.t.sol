@@ -44,7 +44,7 @@ contract GuardTrendBrainTest is Test {
             "ReserveDataUpdated(uint256 indexed reserve,uint256 liquidityRate,uint256 stableBorrowRate,uint256 variableBorrowRate,uint256 liquidityIndex,uint256 variableBorrowIndex)"
         )
     );
-    uint256 constant ANSWER_UPDATED = 0x0559884fd3a460db3073b7fc96cc77986f16e378210ded43186175bf646fc5f;
+    uint256 constant ANSWER_UPDATED = 0x0559884fd3a460db3073b7fc896cc77986f16e378210ded43186175bf646fc5f;
     uint64 constant COOLDOWN = 6 hours;
 
     uint256 constant ENTRY = 100e8;
