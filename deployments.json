@@ -423,6 +423,16 @@
    "status": "live",
    "description": "The outer fuel loop's brain (04.12): one ear on the depot's HorizonAlert (1597); when the horizon level crosses the trigger it orders the Base buyer to convert the USDC float into native REACT and land it back at the depot. Level-gated, duplicate-tick cooldown (the 11.11 deadlock lesson), owner decommission/coverDebt.",
    "semantics": "triggerLevel()"
+  },
+  {
+   "name": "RefuelBuyer",
+   "role": "the auto-faucet hand (Base)",
+   "chainId": 8453,
+   "address": "0x8D5e5EdCEf7b016c74131CcD0F58D2dd3C708D19",
+   "generation": "main",
+   "status": "live",
+   "description": "The outer fuel loop's hand on Base (04.12, nonce-latched to the converter): on the converter's order (or the owner's hand) converts the USDC float into wREACT directly through the Uniswap v4 PoolManager (no router, no Permit2 seam) and bridges it via the Reactive Token Portal - native REACT lands at the depot on 1597. The bridge fee rides the same-block invariant (block.basefee x gas_fee(), multiplier 1). The purchase path is proven live by the 04.12 probe ($1.56 -> 842.85 REACT).",
+   "semantics": "depot()"
   }
  ],
  "events": [
