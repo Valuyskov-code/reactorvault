@@ -413,6 +413,16 @@
    "status": "live",
    "description": "v2c: the typed Across order names finisher-2 (the modified P5 of ADR-ENTRY) and the message carries (client, level). The $10 re-entry target of the 04.12 demo run.",
    "semantics": "feeFlat()"
+  },
+  {
+   "name": "RefuelConverter",
+   "role": "the auto-faucet brain (reactive)",
+   "chainId": 1597,
+   "address": "0x6bdC5C3fF37e0aEC26072fB98061ff4EA141d962",
+   "generation": "main",
+   "status": "live",
+   "description": "The outer fuel loop's brain (04.12): one ear on the depot's HorizonAlert (1597); when the horizon level crosses the trigger it orders the Base buyer to convert the USDC float into native REACT and land it back at the depot. Level-gated, duplicate-tick cooldown (the 11.11 deadlock lesson), owner decommission/coverDebt.",
+   "semantics": "triggerLevel()"
   }
  ],
  "events": [
