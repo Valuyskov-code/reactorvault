@@ -50,6 +50,12 @@ list ships an analyze-concentration-risk tool); the boundary that
 holds at 3 a.m. on a Sunday is enforcement — and enforcement lives
 here, in contracts that never sleep.
 
+The [ERC-8196 policy-vocabulary map](docs/erc-8196-alignment.md) shows
+where these enforced guardrails sit relative to the agent-wallet standard
+(a vocabulary alignment, not a compliance claim), and the
+[client-surface ABI bundle](abi/index.json) ships the six contracts an
+agent-as-client calls.
+
 ## The risk guardian (Robinhood Chain, 4663)
 
 The guard slice reuses the platform's chassis on the equity chain:

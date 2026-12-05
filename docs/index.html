@@ -6,6 +6,7 @@
 <title>ReactorVault — guarded investments in the world's top companies</title>
 <meta name="description" content="Set your boundaries once. A self-custody guard watches your stock-token basket around the clock and sells by the rules you chose — no bots, no brokers, no sleep. From $10, in 120+ countries.">
 <link rel="icon" href="data:,">
+<link rel="ard" href=".well-known/ard.json">
 <style>
   :root {
     --bg: #f6f8fa; --panel: #ffffff; --line: #d0d7de; --ink: #1f2328;
@@ -50,6 +51,7 @@
   .card p { font-size: 14px; color: var(--dim); }
   .card p b { color: var(--ink); font-weight: 600; }
   .card p a { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 13px; }
 
   /* hero */
   .hero { padding: 72px 0 64px; }
@@ -155,6 +157,7 @@
       <a href="#cabinet">Cabinet</a>
       <a href="#how">How it works</a>
       <a href="#why">Why us</a>
+      <a href="#agents">For agents</a>
       <a href="#faq">FAQ</a>
     </nav>
     <button class="btn" id="walletBtn" type="button" aria-label="Connect wallet — MetaMask">Connect wallet</button>
@@ -385,9 +388,47 @@
   </div>
 </section>
 
+<section id="agents" aria-labelledby="agents-h">
+  <div class="wrap">
+    <h2 id="agents-h"><span class="n">06</span>For AI agents</h2>
+    <p class="lead">The same surface, machine-first: <b>three plans, one call,
+    your key</b> — no private API, no keys to hold, nothing to trust but the chain.</p>
+    <div class="cols">
+      <div class="card"><h3>Three plans. One call.</h3>
+        <p><code>EntryBase.enter(level, amount, minOut, deadline, v, r, s)</code> —
+        level 1, 2 or 3, from $10, one USDC permit signature. Your client-owned
+        vaults come out on the far side; <code>GuardVault.withdrawAll()</code>
+        returns everything, only your key. The
+        <a href="https://github.com/Valuyskov-code/reactorvault/tree/main/abi">ABI bundle</a>
+        ships in the repository.</p></div>
+      <div class="card"><h3>The machine map</h3>
+        <p><a href="https://github.com/Valuyskov-code/reactorvault/blob/main/deployments.json">deployments.json</a> —
+        every contract address, every event topic0 with its plain-English
+        meaning, live RPC endpoints for all five chains. One JSON, no auth.</p></div>
+      <div class="card"><h3>Events are the push channel</h3>
+        <p>Subscribe to any topic0 on the contract's chain and your agent learns
+        about alarms and actions <b>before any dashboard renders them</b>.
+        All state is public on-chain.</p></div>
+      <div class="card"><h3>Working in this repo?</h3>
+        <p><a href="https://github.com/Valuyskov-code/reactorvault/blob/main/AGENTS.md">AGENTS.md</a> —
+        the build, test and boundary rules for coding agents.</p></div>
+      <div class="card"><h3>Guardrails live in contracts</h3>
+        <p>Scoped permits, hard fee caps, owner-only rules, an exit only your
+        key can call — <a href="https://ethereum.org/en/ai-agents/">the
+        programmatic-constraints approach</a> the Ethereum Foundation describes
+        for autonomous agents.</p></div>
+    </div>
+    <p class="fine">This site publishes an <a href=".well-known/ard.json">ARD discovery
+    manifest</a> — a machine-readable list of the resources above. The
+    <a href="https://github.com/Valuyskov-code/reactorvault/blob/main/docs/erc-8196-alignment.md">ERC-8196
+    policy-vocabulary map</a> shows where our guardrails sit relative to the
+    agent-wallet standard.</p>
+  </div>
+</section>
+
 <section id="faq" aria-labelledby="faq-h">
   <div class="wrap">
-    <h2 id="faq-h"><span class="n">06</span>Fair questions</h2>
+    <h2 id="faq-h"><span class="n">07</span>Fair questions</h2>
     <details>
       <summary>Is this legal?</summary>
       <p>The assets are <b>stock tokens</b> — tokenized debt securities issued by

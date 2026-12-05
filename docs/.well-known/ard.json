@@ -1,0 +1,95 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:valuyskov-code.github.io:reactorvault:machine-map",
+      "displayName": "ReactorVault machine map",
+      "description": "The single machine-readable source of truth: every deployed contract address by generation and chain, every event with its topic0 and a plain-English meaning, live RPC endpoints and explorers for all five chains, and usage notes for agents.",
+      "type": "application/json",
+      "url": "https://raw.githubusercontent.com/Valuyskov-code/reactorvault/main/deployments.json",
+      "capabilities": [
+        "read-contract-addresses",
+        "read-event-topic0",
+        "read-rpc-endpoints",
+        "subscribe-events"
+      ],
+      "representativeQueries": [
+        "What address is the guard brain on Reactive mainnet?",
+        "Which topic0 should an agent subscribe to for LowGas events?",
+        "Where are the public RPC endpoints for ReactorVault's chains?"
+      ],
+      "tags": [
+        "blockchain",
+        "defi",
+        "risk-management"
+      ],
+      "version": "1"
+    },
+    {
+      "identifier": "urn:air:valuyskov-code.github.io:reactorvault:client-surface-abi",
+      "displayName": "ReactorVault client-surface ABIs",
+      "description": "The six contract ABIs an agent-as-client needs: the one-signature entry (EntryBase), the completion lane (EntryBrain, EntryFinisher), the client vault (GuardVault), and the guard pair (Executor, RulesEngine). Internal keep-alive machinery is intentionally out of scope.",
+      "type": "application/json",
+      "url": "https://raw.githubusercontent.com/Valuyskov-code/reactorvault/main/abi/index.json",
+      "capabilities": [
+        "call-enter",
+        "call-withdrawAll",
+        "read-vault-balances",
+        "decode-guard-events"
+      ],
+      "representativeQueries": [
+        "What is the ABI of the EntryBase enter function?",
+        "How does an agent call withdrawAll on a GuardVault?",
+        "How do I decode GuardActed and SeatCompleted events?"
+      ],
+      "tags": [
+        "abi",
+        "blockchain",
+        "developer-tools"
+      ],
+      "version": "1"
+    },
+    {
+      "identifier": "urn:air:valuyskov-code.github.io:reactorvault:agent-guide",
+      "displayName": "ReactorVault agent guide",
+      "description": "The two-user model: how humans and their financial agents share one product surface \u2014 the ABI as the interface, events as the push channel, one signature to enter, one call to exit, contract-enforced guardrails.",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://raw.githubusercontent.com/Valuyskov-code/reactorvault/main/README.md",
+      "capabilities": [
+        "read-agent-workflows",
+        "read-entry-recipe",
+        "read-security-model"
+      ],
+      "representativeQueries": [
+        "How does an agent enter the guarded basket with one signature?",
+        "How do financial agents monitor ReactorVault portfolios?",
+        "What guardrails constrain an agent acting for a client?"
+      ],
+      "tags": [
+        "agents",
+        "documentation",
+        "security"
+      ]
+    },
+    {
+      "identifier": "urn:air:valuyskov-code.github.io:reactorvault:repo-conventions",
+      "displayName": "ReactorVault repo conventions for coding agents",
+      "description": "AGENTS.md: build, test and single-suite commands, conventions, and boundaries for AI coding agents working in the repository.",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://raw.githubusercontent.com/Valuyskov-code/reactorvault/main/AGENTS.md",
+      "capabilities": [
+        "build",
+        "test",
+        "repo-navigation"
+      ],
+      "representativeQueries": [
+        "How do I build and test the ReactorVault repository?",
+        "What are the boundaries for coding agents in this repo?",
+        "Which Foundry commands run the test suites?"
+      ],
+      "tags": [
+        "developer-tools",
+        "conventions"
+      ]
+    }
+  ]
+}

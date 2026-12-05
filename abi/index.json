@@ -1,0 +1,12 @@
+{
+  "description": "The client-surface ABIs of ReactorVault: entry (EntryBase), the completion lane (EntryBrain, EntryFinisher), the client vault (GuardVault), and the guard pair (Executor, RulesEngine). One ABI per source contract; deployed instances share it.",
+  "note": "Scope: what an agent-as-client can call and read. The keep-alive family (watchdog, depot, refuel pair) is internal and intentionally not shipped here.",
+  "contracts": {
+    "EntryBase": "abi/EntryBase.json",
+    "EntryFinisher": "abi/EntryFinisher.json",
+    "EntryBrain": "abi/EntryBrain.json",
+    "GuardVault": "abi/GuardVault.json",
+    "Executor": "abi/Executor.json",
+    "RulesEngine": "abi/RulesEngine.json"
+  }
+}
