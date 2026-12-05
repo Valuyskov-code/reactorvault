@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# rh-ladder-validate.sh — THE LADDER VALIDATION (ADR-ENTRY: "числа
-# подтверждены замером на истории, а не реестр сказал").
+# rh-ladder-validate.sh — THE LADDER VALIDATION (ADR-ENTRY: "numbers
+# proven by measurement on history, not because the registry said so").
 #
 # What it does: replays the guard presets (the ladder + breakout
 # re-entry) over ~5 years of REAL daily closes (Yahoo chart API, the

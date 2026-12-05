@@ -2,7 +2,7 @@
 pragma solidity ^0.8.29;
 
 /// @title ISwapAdapter — the guard safe's exchange plugin
-///        (ADR-EXPANSION §4: обмен активов — плагин)
+///        (ADR-EXPANSION §4: asset exchange is a plugin)
 /// @notice The adapter pulls tokenIn from the caller (transferFrom,
 ///         exact per-swap allowance) and pushes tokenOut to the caller
 ///         within the same call. minOut is the slippage guard: a fill

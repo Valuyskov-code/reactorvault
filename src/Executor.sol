@@ -119,7 +119,7 @@ contract Executor is AbstractCallback {
     ///      breakout faded before delivery — the live price fell back
     ///      below the trigger level.
     uint8 public constant GUARD_SKIP_FADED = 6;
-    /// @dev ADR-ENTRY §7(б): a soft sell (TRIM or the 50% exit) inside
+    /// @dev ADR-ENTRY §7(b): a soft sell (TRIM or the 50% exit) inside
     ///      the dividend accrual window — holding through the payout
     ///      beats selling hours before it. The hard exit (100%) never
     ///      waits: capital protection outranks the accrual.
@@ -394,7 +394,7 @@ contract Executor is AbstractCallback {
                 emit GuardSkipped(it.kind, feed_, asset_, GUARD_SKIP_FADED);
                 continue;
             }
-            // ADR-ENTRY §7(б): a soft sell inside the accrual window
+            // ADR-ENTRY §7(b): a soft sell inside the accrual window
             // waits out the payout; the hard exit never waits.
             if (_dividendWindowSoon(asset_) && (it.kind == GUARD_TRIM || (it.kind == GUARD_EXIT && it.param != 10_000)))
             {

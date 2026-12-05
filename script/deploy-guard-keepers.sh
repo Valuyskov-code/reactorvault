@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy-guard-keepers.sh — port the proven W2.2 keep-alive pair
-# (Watchdog + ReliefFund, the "собака + склад" circuit) to the mainnet
+# (Watchdog + ReliefFund, the "dog + depot" circuit) to the mainnet
 # guard family (1597). PORT, not rewrite: same contracts, new addresses.
 #
 # WHAT (the W2.2 recipe, deploy-w21-fund.sh + wire-w22.sh):

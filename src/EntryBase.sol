@@ -71,7 +71,7 @@ contract EntryBase {
     uint256 public constant FEE_FLAT_CAP = 1e6;
     /// @notice The small-deposit clip: the fee can never exceed 2% of
     ///         the contribution — the $10 minimum stays meaningful
-    ///         (the chassis formula "минимальный депозит = плата/2%",
+    ///         (the chassis formula "minimum deposit = fee/2%",
     ///         ADR-GAS §7).
     uint256 public constant FEE_SHARE_CAP = 2; // percent
     /// @notice The minimum contribution: $10 (the product constant).
@@ -106,7 +106,7 @@ contract EntryBase {
 
     /// @notice The flat entry fee, in USDC units (0 = the door is free,
     ///         the registry default), taken before conversion. Registry:
-    ///         "плата до конвертации"; "изменение — одной строкой".
+    ///         "the fee is taken before conversion"; "a change is one line".
     uint256 public feeFlat;
     /// @notice Fees collected, not yet withdrawn — the P5 invariant:
     ///         usdc.balanceOf(this) == feesCollected, always.

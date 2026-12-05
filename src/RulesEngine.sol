@@ -798,7 +798,7 @@ contract RulesEngine is AbstractReactive {
     /// @dev The percentage floor net (ADR-GUARD-RULES): the anchor =
     ///      max(entry, HWM since arming), rungs trim/exit50/exit100.
     ///      Deepening only — the old recovery-rebuy is gone: only
-    ///      breakouts re-enter now (ADR-TREND-CORE, реестр 01.12).
+    ///      breakouts re-enter now (ADR-TREND-CORE, the registry 01.12).
     ///      Own frame: keeps the evaluate loop thin (stack).
     function _ladderEvaluate(
         GuardClient storage c,

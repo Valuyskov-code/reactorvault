@@ -55,9 +55,9 @@
 #
 # Numbers (every one sourced):
 #   feePerAction 500_000 (0.5 USDG)      — GuardIntegration calibration
-#                                         (Sergey's gate decision: the
-#                                         service price)
-#   tank seed 0.005 ETH / target 0.001   — STRATEGY 25.11 "бак ~$2"
+#                                         (the owner's gate decision:
+#                                         the service price)
+#   tank seed 0.005 ETH / target 0.001   — STRATEGY 25.11 "tank ~$2"
 #   staleness 900 s                      — ADR-GUARD-RULES default
 #   presets 5/9/15-30, 8/15/25-50,       — HANDOFF 26.11 (vol bands of
 #            18/30/40-75, band ±10%,       the spectrum: low ≤2.5%/d,
@@ -443,7 +443,7 @@ else
 fi
 
 echo "== [7] remainder: A@4663 $(balR $A) ETH / A@1597 $(balM $A) REACT / A@Base $(balB $A) ETH"
-echo "== next: the client runbook (Sergey, client #1):"
+echo "== next: the client runbook (client #1):"
 echo "   1. the exit leg: USDG on 4663 → the Across spoke (or Relay) → USDC at the client's own Base address"
 echo "   2. the ONE signature: EntryBase.enter(level, amount, minOut, permit) — the fee carves,"
 echo "      the net rides the typed on-chain order, the recipient is the signer, fillers deliver USDG in ~1s"

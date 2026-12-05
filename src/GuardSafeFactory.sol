@@ -245,7 +245,7 @@ contract GuardSafeFactory {
     ///         and the accrued dividend yield in bps/year (the
     ///         multiplier history read off the chain). Numbers come
     ///         from the deployment script off the measured spectrum —
-    ///         never by hand ("на глаз" is forbidden).
+    ///         never by hand (eyeballing is forbidden).
     function setSpectrumMeta(address asset_, uint16 targetScaleBps_, uint16 accruedYieldBps_)
         external
         onlyOwner

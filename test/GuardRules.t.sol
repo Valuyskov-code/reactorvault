@@ -484,7 +484,7 @@ contract GuardExecutorTest is Test {
     }
 
     // -------------------------------------------------------------
-    // ADR-ENTRY §7(б): the dividend accrual window defers soft sells
+    // ADR-ENTRY §7(b): the dividend accrual window defers soft sells
     // -------------------------------------------------------------
 
     /// @dev Deploys a dividend-paying asset (a pending accrual in
