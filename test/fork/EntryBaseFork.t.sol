@@ -12,19 +12,18 @@ interface IUsdc {
 
 /// @dev Fork test against live Base: the REAL USDC (native, ERC-2612
 ///      permit), the REAL Across Spoke Pool, the DEPLOYED EntryBase
-///      (v2d 0xDb4b…94C4, the plain-fill pivot 05.12). The full
-///      one-signature entry is exercised against mainnet state — the
-///      simulate-before-sign canon before the live demo circle. Skips
-///      without BASE_FORK_RPC (CI). The name/version checks are the
-///      live cross-check canon: never trust an address without asking
-///      the chain.
+///      (0x0A45…f776, the #5 family). The full one-signature entry is
+///      exercised against mainnet state — the simulate-before-sign
+///      canon before the live demo circle. Skips without BASE_FORK_RPC
+///      (CI). The name/version checks are the live cross-check canon:
+///      never trust an address without asking the chain.
 contract EntryBaseForkTest is Test {
     string rpc = vm.envOr("BASE_FORK_RPC", string(""));
 
     // live Base, all pinned 03.12 (the deploy, the quote target, BaseScan)
     address constant USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
     address constant SPOKE = 0x09aea4b2242abC8bb4BB78D537A67a245A7bEC64;
-    address constant ENTRY = 0xDb4b667100aE4354173f24DA0E4d7Af8898094C4; // v2d 05.12
+    address constant ENTRY = 0x0A452505DE752c420AA09fA9D6bf7242B81df776;
 
     uint256 constant AMOUNT = 13e6; // the demo-circle size
 

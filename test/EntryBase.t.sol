@@ -90,10 +90,10 @@ contract MockSpokePool {
 /// @dev The one-signature entry (ADR-ENTRY, the Across seam): the FLAT
 ///      fee (the registry 24.11: fixes only, zero percent — a percent
 ///      breaks at scale) before conversion, the net deposited with the
-///      typed on-chain order in the same tx, the recipient the CLIENT's
-///      own key with an EMPTY message (v2d, 05.12 — a plain fill every
-///      relayer serves; the composable lane proved thin on small
-///      orders), the P5 invariant (balance == fees, never principal),
+///      typed on-chain order in the same tx, the recipient the pinned
+///      FINISHER with the composable (client, level) message (the
+///      modified P5 of ADR-ENTRY amendment 03.12), the P5 invariant
+///      (balance == fees, never principal),
 ///      the $10 floor, the $1 fee ceiling, the 2% small-deposit clip
 ///      and the 1% slippage floor.
 contract EntryBaseTest is Test {
@@ -144,8 +144,15 @@ contract EntryBaseTest is Test {
 
         assertEq(spoke.calls(), 1, "one typed order");
         assertEq(spoke.lastDepositor(), client, "depositor of record = the client (their speedUp rights)");
-        assertEq(spoke.lastRecipient(), client, "v2d: recipient = the client's own key (a plain fill)");
-        assertEq(spoke.lastMessage().length, 0, "v2d: no message - every relayer serves a plain fill");
+        assertEq(spoke.lastRecipient(), finisher, "recipient = the pinned finisher (the completion window)");
+        (address msgClient, uint8 msgLevel) = abi.decode(spoke.lastMessage(), (address, uint8));
+        assertEq(msgClient, client, "the composable message names the client");
+        assertEq(msgLevel, 2, "the composable message carries the level");
+        assertGt(
+            spoke.lastMessage().length,
+            0,
+            "never empty: a contract recipient with an empty message would revert the fill"
+        );
         assertEq(spoke.lastInputToken(), address(usdc));
         assertEq(spoke.lastOutputToken(), USDG, "the output token is pinned");
         assertEq(spoke.lastInputAmount(), 995e5, "the NET amount is deposited (the $0.50 flat fee carved)");

@@ -410,8 +410,8 @@
    "chainId": 8453,
    "address": "0x361d53c4c2D6B91CAAa4941f0d406bb2dfCAC268",
    "generation": "main",
-   "status": "conserved",
-   "description": "v2c: the typed Across order names finisher-2 (the modified P5 of ADR-ENTRY) and the message carries (client, level). The $10 re-entry target of the 04.12 demo run. Superseded 05.12 by v2d (the plain-fill pivot: the composable message lane proved thin on small orders - a $10 order waited 1h+ unfilled while plain fills ran minutes; the recipient returns to the signer's own key).",
+   "status": "live",
+   "description": "v2c: the typed Across order names finisher-2 (the modified P5 of ADR-ENTRY) and the message carries (client, level). The $10 re-entry target of the 04.12 demo run.",
    "semantics": "feeFlat()"
   },
   {
@@ -455,12 +455,12 @@
   },
   {
    "name": "EntryBase",
-   "role": "the one-signature entry (v2d)",
+   "role": "the one-signature entry (v2d, conserved)",
    "chainId": 8453,
    "address": "0xDb4b667100aE4354173f24DA0E4d7Af8898094C4",
    "generation": "main",
-   "status": "live",
-   "description": "v2d (05.12, the plain-fill pivot): the typed Across order pays the signer's OWN key on 4663 with an EMPTY message - a plain fill every relayer serves (the composable lane proved thin on small orders, measured 05.12). The principal rides only the spoke's audited escrow - P5 in its strictest form; the investment stage becomes the client's explicit push (arrive(), roadmap). The depositor-of-record speedUp/refund rights stay with the client - proven live 05.12: the agent's stuck order was redirected by speedUpV3Deposit (tx 0x18bb2edd).",
+   "status": "conserved",
+   "description": "Deployed 05.12 during what proved to be a false alarm: an observability gap (watchers started after the fill; public RPCs silently rate-limiting getLogs) made a healthy order look stuck - the composable lane had in fact filled in ~1 minute (twice that day). The plain-fill variant (order pays the signer's own key, empty message) stands as a design study; the live door remains the composable v2c, whose full circle (entry, seats, withdrawal, swap, return bridge) completed twice on 05.12. Lesson recorded in ADR-ENTRY: conclusions from events require control-validated scans; state reads outrank logs.",
    "semantics": "feeFlat()"
   }
  ],
