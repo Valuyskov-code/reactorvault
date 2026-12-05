@@ -384,7 +384,13 @@ contract EntryFinisher is AbstractCallback, IAcrossMessageHandler {
         Arrival[2] storage q = _arrivals[client_];
         for (uint256 i = 0; i < 2; i++) {
             if (q[i].used && !q[i].consumed && q[i].level == level_ && q[i].amount == amount_) {
-                q[i].consumed = true;
+                // 05.12 fix (the live level-2 incident, tx 0xf08a3907): a
+                // CONSUMED slot frees. The queue is a concurrency guard ("the
+                // honest limit is the client's pacing") - two in-flight
+                // arrivals max - never a lifetime entry cap: with `consumed`
+                // merely flagged, a client's third entry could never arrive
+                // (the composable fill reverts QueueFull and dies with it).
+                delete q[i];
                 return;
             }
         }

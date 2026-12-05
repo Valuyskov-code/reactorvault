@@ -196,6 +196,43 @@ contract EntryFinisherTest is Test {
         finisher.handleV3AcrossMessage(address(usdg), 12e6, makeAddr("r"), abi.encode(client, 1));
     }
 
+    /// @dev RED 05.12 (the live level-2 incident, tx 0xf08a3907): the queue
+    ///      is a LIFETIME two-slot cap - `used` never frees after the plan
+    ///      consumes the slot, so a client's THIRD entry can never arrive
+    ///      (the composable fill reverts QueueFull; the fill dies with it).
+    ///      The queue is a CONCURRENCY guard by design ("the honest limit is
+    ///      the client's pacing") - consumed slots must free.
+    function test_Arrival_SlotFreedAfterConsume_TheThirdEntryArrives() public {
+        // cycle 1: arrive, plan (consumes), escape (the credit back out)
+        _arrive(client, 1, 100e6);
+        _plan(1, 100e6);
+        vm.prank(client);
+        finisher.escape();
+        // cycle 2: same
+        _arrive(client, 1, 100e6);
+        _plan(1, 100e6);
+        vm.prank(client);
+        finisher.escape();
+        // the third entry: must arrive (slots freed on consume)
+        _arrive(client, 1, 100e6);
+        (uint8 level, uint256 amount, bool used, bool consumed) = finisher.arrivalOf(client, 0);
+        assertTrue(used, "the third arrival recorded");
+        assertEq(level, 1);
+        assertFalse(consumed);
+        assertEq(amount, 100e6);
+        assertEq(finisher.credit(client), 100e6, "the third credit recorded");
+    }
+
+    /// @dev The guard KEEPS its concurrency role: two UNCONSUMED arrivals
+    ///      still fill the queue - the third concurrent one reverts.
+    function test_Arrival_QueueCapsAtTwoConcurrent_Unconsumed() public {
+        _arrive(client, 1, 100e6);
+        _arrive(client, 1, 100e6);
+        vm.prank(spoke);
+        vm.expectRevert(EntryFinisher.QueueFull.selector);
+        finisher.handleV3AcrossMessage(address(usdg), 12e6, makeAddr("r"), abi.encode(client, 1));
+    }
+
     // ------------------------------------------------------------ the plan
     /// @dev wmax values: A strength 100% (price == max), B strength 80%
     ///      (price 200, max 250) — both within the leader band? 80% is
@@ -403,3 +440,4 @@ contract EntryFinisherTest is Test {
         assertTrue(planned);
     }
 }
+
