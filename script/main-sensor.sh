@@ -57,11 +57,32 @@ brain_res=$(num "$(cast call $OMNI 'reserves(address)(uint256)' $BRAIN --rpc-url
 brain_debt=$(num "$(cast call $OMNI 'debt(address)(uint256)' $BRAIN --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')")
 tank=$(num "$(cast balance $EXEC --rpc-url $RPC_RH 2>/dev/null)")
 exec_debt=$(num "$(cast call $PROXY 'debt(address)(uint256)' $EXEC --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c1_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C1_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-# the SPY seats were closed by the clients' $1 demo withdrawals (04.12
-# evening: the exit-always-works proof, stable returned); they are
-# stable-only seats now - the metric follows the seat's nature
-c1_spy=$(python3 -c "print(int('$(cast call $USDG 'balanceOf(address)(uint256)' $C1_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')')/1e6)")
+c1_aapl_tok=$(cast call $AAPL 'balanceOf(address)(uint256)' $C1_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')
+c1_spy_tok=$(cast call $SPY 'balanceOf(address)(uint256)' $C1_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')
+# The seat-value metric (the 05.12 recalibration): a seat is a two-sided
+# basket (the risky token half + the stable half), so the health question
+# is "is the client's TOTAL money in the seat >= $3.00" — not "is the
+# stable half alone >= 3", a yardstick from the pre-split all-stable
+# era. The $3.00 floor is derived, not eyeballed: per-seat capital
+# $3.95 (the measured 04.12 entry) minus ~6 months of the only honest
+# consumers (the duty tariff $0.15/seat/mo + cents of action fees)
+# ≈ $3.00. A guard sale moves value BETWEEN the halves (no false
+# alarm); a real leak (depeg, theft, a capital-burning bug) trips it.
+# Prices come from the same feeds the guard listens to (view calls;
+# frozen over a weekend — acceptable for a health check; freshness is
+# the brain's own on-chain staleness patrol, a separate layer).
+AAPL_PX=$(cast call 0xbb11a21267cfdb63d4935d99a499133dd1744acb 'latestAnswer()(int256)' --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')
+SPY_PX=$(cast call 0x78bcb218fa04b9b3a278ebc865ed320bf8defbac 'latestAnswer()(int256)' --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')
+AAPL_PX=${AAPL_PX:-0}; SPY_PX=${SPY_PX:-0}
+seat_usd() { # vault, token, raw-8dec price -> total seat value in USD
+  local v=$1 t=$2 px=$3
+  local tok st
+  tok=$(cast call $t 'balanceOf(address)(uint256)' $v --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}'); tok=${tok:-0}
+  st=$(cast call $USDG 'balanceOf(address)(uint256)' $v --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}'); st=${st:-0}
+  python3 -c "print((int('$st')/1e6)+(int('$tok')/1e18)*(int('$px')/1e8))" 2>/dev/null || echo -1
+}
+c1_aapl=$(seat_usd $C1_VAULT $AAPL $AAPL_PX)
+c1_spy=$(seat_usd $C1_VAULT2 $SPY $SPY_PX)
 tape_bars=$(cast call $BRAIN 'tapeBarsOf(uint256,address)(uint256)' 4663 $TSLA_FEED --rpc-url $RPC_MAIN 2>/dev/null | awk '{print $1}')
 tape_bars=${tape_bars:-0}
 subs_ok=$(cast call $BRAIN 'guardFactories(uint256)(address)' 4663 --rpc-url $RPC_MAIN 2>/dev/null | tr -d '[:space:]')
@@ -71,15 +92,15 @@ chk "brain reserves (REACT)" "$brain_res" 3
 chk "brain debt" "$brain_debt" 0 gt
 chk "executor tank (ETH)" "$tank" 0.0005
 chk "executor proxy debt (ETH)" "$exec_debt" 0 gt
-chk "client1 AAPL seat" "$c1_aapl" 0.0001
-chk "client1 stable seat" "$c1_spy" 3.0
+chk "client1 AAPL seat (USD total)" "$c1_aapl" 3.0
+chk "client1 SPY seat (USD total)" "$c1_spy" 3.0
 chk "brain TSLA tape bars" "$tape_bars" 1
 
 # --- the entry lane (03.12): the finisher's window + client-2's seats ---
-c2_aapl=$(num "$(cast call $AAPL 'balanceOf(address)(uint256)' $C2_VAULT --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')")
-c2_spy=$(python3 -c "print(int('$(cast call $USDG 'balanceOf(address)(uint256)' $C2_VAULT2 --rpc-url $RPC_RH 2>/dev/null | awk '{print $1}')')/1e6)")
-chk "client2 AAPL seat" "$c2_aapl" 0.0001
-chk "client2 stable seat" "$c2_spy" 3.0
+c2_aapl=$(seat_usd $C2_VAULT $AAPL $AAPL_PX)
+c2_spy=$(seat_usd $C2_VAULT2 $SPY $SPY_PX)
+chk "client2 AAPL seat (USD total)" "$c2_aapl" 3.0
+chk "client2 SPY seat (USD total)" "$c2_spy" 3.0
 if [ -n "$FIN" ]; then
   fin_tank=$(num "$(cast balance $FIN --rpc-url $RPC_RH 2>/dev/null)")
   chk "finisher tank (ETH)" "$fin_tank" 0.00005
