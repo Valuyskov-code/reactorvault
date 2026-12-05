@@ -317,12 +317,69 @@ seats, so the demo stand is already self-sustaining.
   `reserves − debts` numbers — horizon ≈ 7 days at demo scale,
   refuel is a one-transaction top-up.
 
+## The live evidence trail (the causal tape)
+
+Every claim below is a transaction, with the hash. The chain of
+"origin event → reactive brain → callback on the destination chain"
+is exactly what the judges count — here is where each link was proven
+live.
+
+**The autonomous entry circle (04.12, client-2, zero manual steps
+after the $10 deposit):** the Across relay `0xe9b0df67…` → the brain
+orders the plan (1597) → `EntryPlanned` two seats at block 129828110
+→ `SeatsOrdered` at block 11374289 → vendor callbacks deliver →
+`SeatCompleted` ×2 at blocks 129828118 / 129828131 — **+8 / +13
+blocks from plan to completion**, both guard safes armed by the
+brain. The earlier client-1 run needed one manual crank step; the
+v2 fix (seat-count in the callback data) removed it — the same
+circle then ran fully hands-off.
+
+**The exit invariant, exercised three times:** 02.12 (family #4,
+`0xf3c57b47…`, `0xe9cdc356…`), 04.12 morning (four safes, $24.8
+reconciled to the cent: `0xe6f5ffe9…`, `0x3ec41ea9…`, `0xc2d0785a…`,
+`0x495e0c5b…`), 04.12 evening (the SPY seats, `withdrawAll` again).
+Money always comes out.
+
+**The fuel contour (04.12, live):** the converter pair v11 —
+the buyer pulled $2 of float through Uniswap v4 and the vendor
+bridge onto the depot: `0x0472bfd7…` — 830.85 → 1965.92 REACT
+(~2.5 years of family burn). The auto-trigger (the depot's
+horizon cry) is armed and honestly silent: a full depot is the
+"forget it" state, not a gap.
+
+**A live market tick reached the brain (04.12 20:03 UTC):** the
+AAPL oracle answered 345.44 (origin tx `0x03cac946…`) → the
+Reactive Network delivered the reaction to the brain
+(`0x49a13807…`, charged, one system log). The delivery works end
+to end; the reaction reverted on a decode seam — the live emitter
+indexes its args, the decoder expected the classic layout —
+caught by a red test the same hour, fixed, and re-deployed as
+brain #7 with both layouts covered (`0x10f569bb…`, subscriptions
+re-wired to the real emitters). **The first tick on #7 lands
+Monday 14:30 UTC** (equity feeds sleep over the weekend —
+measured, not assumed): the seats are armed and the honest stops
+are set; the live sale proof follows the market open.
+
+**The two-sided baskets, restored by the clients' own keys (04.12
+evening):** $1.1 of stable swapped into SPY per seat through the
+door adapter — `0xefbc2863…` (client-1), `0x50fc882a…` (client-2) —
+so the guard has something to sell when the boundary breaks.
+
+**The keep-alive, unattended (04.12 night → 05.12):** the depot's
+patrol fed the family 17 times (up from 12), re-filled the brain's
+bank on its own at 17:53 UTC when it dipped below the floor, and
+the fee-pipe keeper (cron) swept nothing — $0.019 accrued against
+the $1 sweep threshold, exactly the designed silence.
+
 ## Status & roadmap
 
-- [x] Mainnet family #5 (1597 + 4663, live since 03.12): the trend
+- [x] Mainnet family (1597 + 4663, live since 03.12): the trend
       core (Turtle/Donchian windows), the duty tariff, the band door
       v3, 4 client guard seats armed by reactive onboarding, the
-      keep-alive pair (watchdog + depot) on real-number feeding
+      keep-alive pair (watchdog + depot) on real-number feeding;
+      the brain redeployed as #7 on 04.12 (the deaf-ear fix stack:
+      topic typo → emitter rewire → the live indexed-layout decoder,
+      red-test-first), the fee-pipe keeper cron live 05.12
 - [x] The one-signature entry lane (live 03.12, v2 on 04.12): the
       full client circle — enter on Base, complete on 4663, exit by
       client key — proven twice with real money ($12.25 and the
