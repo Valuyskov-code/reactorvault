@@ -317,7 +317,7 @@
       <div class="screen check" aria-label="Live on-chain portfolio checker">
         <div class="top"><span class="pill"><b>Live</b> — reads the public chain directly</span></div>
         <div class="body">
-          <label for="addr">Try a real portfolio</label>
+          <label for="addr">See it live — real balances, right now</label>
           <div class="inrow">
             <input type="text" id="addr" name="addr" placeholder="vault address 0x…" spellcheck="false" autocomplete="off">
             <button class="btn" type="button" id="chkBtn">Check</button>
@@ -326,7 +326,8 @@
             <button class="btn" type="button" data-demo="0">A live portfolio</button>
             <button class="btn" type="button" data-demo="1">Another one</button>
           </div>
-          <div class="out" id="out" role="status" aria-live="polite">Press a button — the chain answers with the real balances, right now.</div>
+          <p class="fine" style="margin:10px 0 0">This box reads the public blockchain directly — no server, no promises: what you see is what the chain holds at this moment.</p>
+          <div class="out" id="out" role="status" aria-live="polite">Press a button — the answer lands here, straight from the chain.</div>
         </div>
       </div>
     </div>
