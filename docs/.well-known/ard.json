@@ -90,6 +90,29 @@
         "developer-tools",
         "conventions"
       ]
+    },
+    {
+      "identifier": "urn:air:valuyskov-code.github.io:reactorvault:mcp-server",
+      "displayName": "ReactorVault read-only MCP server",
+      "description": "A minimal stdio MCP server (stateless 2026-07-28 revision plus a legacy handshake) shipped in the repository: get_manifest, get_portfolio, get_entry_recipe. Zero dependencies; read-only by design.",
+      "type": "application/mcp-server-card+json",
+      "url": "https://raw.githubusercontent.com/Valuyskov-code/reactorvault/main/docs/mcp-server-card.json",
+      "capabilities": [
+        "get_manifest",
+        "get_portfolio",
+        "get_entry_recipe"
+      ],
+      "representativeQueries": [
+        "How do I connect an MCP agent to ReactorVault?",
+        "What is the live balance of a ReactorVault vault?",
+        "Where is the machine-readable manifest of ReactorVault?"
+      ],
+      "tags": [
+        "mcp",
+        "agents",
+        "blockchain"
+      ],
+      "version": "1.0.0"
     }
   ]
 }

@@ -1,0 +1,33 @@
+{
+  "name": "reactorvault-readonly",
+  "version": "1.0.0",
+  "description": "A minimal, read-only MCP server for ReactorVault, shipped in the repository: the machine map (deployments.json), live portfolio reads from the public chain, and the one-signature entry recipe. Zero dependencies (Python stdlib only), stdio transport, run locally next to your agent. Protocol: the stateless 2026-07-28 revision (server/discover, per-request _meta) with a legacy initialize fallback.",
+  "transport": {
+    "type": "stdio",
+    "command": "python3",
+    "args": ["script/mcp-server.py"],
+    "note": "run from the repository root; the server locates deployments.json relative to itself"
+  },
+  "tools": [
+    {
+      "name": "get_manifest",
+      "description": "The machine map (deployments.json), verbatim: contract addresses by generation and chain, event topic0 with meanings, live RPC endpoints."
+    },
+    {
+      "name": "get_portfolio",
+      "description": "A vault's live balances from the public chain (4663): the asset leg with its feed price, the stable reserve, the USD total.",
+      "input": { "vault": "the vault address, 0x… (40 hex chars)" }
+    },
+    {
+      "name": "get_entry_recipe",
+      "description": "The one-signature entry recipe: how an agent becomes a ReactorVault client (USDC permit + EntryBase.enter), with the exit invariant."
+    }
+  ],
+  "security": {
+    "access": "read-only",
+    "writes": "none — no transaction, no state change, no key handling",
+    "secrets": "the server holds no keys or credentials by construction",
+    "network": "eth_call / eth_getCode against the public RPC endpoint named in deployments.json (chain 4663) only",
+    "notes": "OWASP MCP Security Cheat Sheet applied: least privilege, input validation (address shape), tool errors returned as isError results"
+  }
+}

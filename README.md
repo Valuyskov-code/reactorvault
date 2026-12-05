@@ -56,6 +56,12 @@ where these enforced guardrails sit relative to the agent-wallet standard
 [client-surface ABI bundle](abi/index.json) ships the six contracts an
 agent-as-client calls.
 
+For agents that speak MCP, a minimal **read-only server ships in the repo**:
+`python3 script/mcp-server.py` (zero dependencies, stdio, the stateless
+2026-07-28 revision) — tools: `get_manifest`, `get_portfolio` (live balances
+off the public chain), `get_entry_recipe`. Card:
+[docs/mcp-server-card.json](docs/mcp-server-card.json).
+
 ## The risk guardian (Robinhood Chain, 4663)
 
 The guard slice reuses the platform's chassis on the equity chain:
