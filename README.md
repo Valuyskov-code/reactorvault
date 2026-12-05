@@ -14,6 +14,37 @@ safe decides HOW MUCH. The vault stand (Lasna + Sepolia, live since
 
 > Built for the **Reactive Omni Buildathon**, track *Set It and Forget It*.
 
+## Built for humans and their financial agents
+
+The same surface serves a person and a machine acting for that person
+(the two-user model):
+
+- **The ABI is the agent's interface.** Every value the system decides
+  by is a public getter; every action is a typed call with a declared
+  schema. No dashboard, no API keys, no auth — a wallet and the ABI
+  are the whole SDK; an EIP-7702-delegated account drives the same
+  calls unchanged.
+- **Events are the push channel.** The manifest's `events` section
+  lists every emitted event with its topic0 and a plain-English
+  meaning — subscribe to a topic0 on the contract's chain and an
+  agent learns about `EntryPlanned`, `LowGas` or `SeatCompleted`
+  before any dashboard renders them.
+- **One signature to onboard a client** — a permit plus a typed
+  cross-chain order, the shape agents sign natively. One call on the
+  client's own safe to exit — always available, nothing blocks it.
+- **The guard rails live in the contracts**, not in an operator's
+  discipline: a hard fee cap an agent cannot talk its way past, rules
+  changed only by the owner, an executor that listens only to the
+  brain. This is the programmatic-constraints approach the
+  [Ethereum Foundation describes for autonomous agents](https://ethereum.org/en/ai-agents/):
+  a hijacked or buggy agent can trip an alarm, but it cannot burn the
+  client's funds on fees or move money past the boundary.
+
+Broker-side agent tooling can describe risk in words (Robinhood's MCP
+list ships an analyze-concentration-risk tool); the boundary that
+holds at 3 a.m. on a Sunday is enforcement — and enforcement lives
+here, in contracts that never sleep.
+
 ## The risk guardian (Robinhood Chain, 4663)
 
 The guard slice reuses the platform's chassis on the equity chain:
@@ -65,9 +96,9 @@ Proven live 03.12 (client-2, $12.25 in): fill → rank → 2 seats
 (AAPL+SPY) with the plan landing **11 blocks (~1.1 s) after the
 fill's capital arrival event**; and 04.12: the same client's
 withdrawAll round-trip — 4 safes, every leg green. The lane v2
-(04.12, brain-2/finisher-2/EntryBase v2c) ships the seat-count fix
-(`23ed04e`) — the count rides in the event DATA, not an indexed
-topic — and the $10 re-entry runs through it.
+(04.12, brain-2/finisher-2/EntryBase v2c) ships the 04.12 seat-count
+fix — the count rides in the event DATA, not an indexed topic — and
+the $10 re-entry runs through it.
 
 ## The chassis: how it works (C4 container view)
 
@@ -173,9 +204,9 @@ The trail the demo family walked — every script is self-documenting,
 rehearsal-first (no `RUN_LIVE=1` → read-only echo), and idempotent:
 
 ```bash
-git clone --recurse-submodules https://github.com/grottnov/reactorvault
+git clone --recurse-submodules https://github.com/Valuyskov-code/reactorvault
 cd reactorvault
-forge build && forge test        # 378 tests, no RPC keys required
+forge build && forge test        # 398 tests, no RPC keys required
 
 # Fund the deployer EOA: REACT on 1597 (mainnet faucet/exchange),
 # ETH on 4663 and Base. Key in the secret store, env is transport:
@@ -206,8 +237,8 @@ the whole manifest: `MAIN_RPC=… RH_RPC=… BASE_RPC=… forge test
 
 ```bash
 # 1. Build and test (Foundry; unit + invariant suites, no RPC needed)
-forge build && forge test          # 378 tests offline + 7 RPC-gated live checks
-SEPOLIA_RPC_URL=… forge test --match-path 'test/fork/*'   # fork suite vs live Sepolia (optional)
+forge build && forge test          # 398 tests offline + 7 RPC-gated live checks
+SEPOLIA_RPC=… MAINNET_RPC=… RH_RPC=… forge test --match-path 'test/fork/*'   # fork suite vs live chains (optional, skips without env)
 LASNA_RPC=… SEPOLIA_RPC=… forge test --match-contract DeploymentsManifestTest   # manifest vs live chains
 
 # 2. Faucets: Lasna lREACT (https://dev.reactive.network) + Sepolia ETH.
@@ -239,10 +270,11 @@ burns a nonce and kills precompute — a lesson paid for on 09.11).
 
 ```bash
 forge build
-forge test        # 185 unit/invariant tests, no RPC keys required
+forge test        # 398 tests (45 suites: unit + invariant + fuzz), no RPC keys required
 ```
 
-Fork tests (6) run against live Sepolia when `SEPOLIA_RPC_URL` is set —
+Fork tests (9 suites) run against live chains when
+`SEPOLIA_RPC`/`MAINNET_RPC`/`RH_RPC` are set —
 they assert real gas budgets of the heaviest path (a full Aave→Morpho
 rebalance delivered by the live callback proxy).
 
@@ -322,7 +354,9 @@ seats, so the demo stand is already self-sustaining.
 Every claim below is a transaction, with the hash. The chain of
 "origin event → reactive brain → callback on the destination chain"
 is exactly what the judges count — here is where each link was proven
-live.
+live. The machine-readable version of this trail is `docs/tape.json`
+(refreshed from the chains by `script/showcase-tape.sh`);
+`docs/index.html` renders it as a one-file landing page.
 
 **The autonomous entry circle (04.12, client-2, zero manual steps
 after the $10 deposit):** the Across relay `0xe9b0df67…` → the brain

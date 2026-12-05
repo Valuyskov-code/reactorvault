@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # deploy-entry-completion2.sh — the FIX redeploy (04.12, HANDOFF step 4):
 # the completion lane v2 WITHOUT a new door (the v3 door 0x49F6099A…
-# stays; the client seats are already imported there). The 23ed04e fix
+# stays; the client seats are already imported there). The 04.12 seat-count fix
 # (EntryPlanned carries the seat count in the event DATA, not topic3)
 # ships by redeploying the brain/finisher pair.
 #

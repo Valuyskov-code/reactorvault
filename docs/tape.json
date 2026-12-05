@@ -90,7 +90,7 @@
    "chain": "1597",
    "event": "SeatsOrdered",
    "tx": "0x7df9c4117371be0b9d1c71255286a1b6d5b87b5135b857e3380daf10ecb71253",
-   "note": "brain-2 orders TWO seat callbacks - the count read from DATA (the 23ed04e fix)"
+   "note": "brain-2 orders TWO seat callbacks - the count read from DATA (the 04.12 seat-count fix)"
   },
   {
    "ts": "2026-12-04",

@@ -38,7 +38,7 @@
  "generations": {
   "w2.2": "The live testnet stand (deployed 19.11). Superseded by the w3 pay-on-delivery family at the next redeploy; keeps running as the chassis economy stand.",
   "w3": "Pay-on-delivery family (ADR-GAS): accrued fees, fee cap = auto-refuse, two-sided fund, per-action billing. Deploy rehearsed dry; live deploy pending.",
-  "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Live since 01.12 (#4); the #5 redeploy 03.12 (trend core, duty, the one-signature entry lane, the band door) + the keep-alive pair (dog + depot, 03.12 evening). The completion-lane v2 redeploy 04.12 (the seat-count fix, 23ed04e): brain-2 + finisher-2 + EntryBase v2c."
+  "main": "The Robinhood Chain guardian: Reactive 1597 brain + Robinhood 4663 executor and stock-token safes. Live since 01.12 (#4); the #5 redeploy 03.12 (trend core, duty, the one-signature entry lane, the band door) + the keep-alive pair (dog + depot, 03.12 evening). The completion-lane v2 redeploy 04.12 (the 04.12 seat-count fix): brain-2 + finisher-2 + EntryBase v2c."
  },
  "contracts": [
   {
@@ -391,7 +391,7 @@
    "address": "0x5E6D36aC3Fd4300e371c50867925358e06A77AcC",
    "generation": "main",
    "status": "live",
-   "description": "The completion lane v2 (04.12): the 23ed04e fix ships live - EntryPlanned carries the seat count in the event DATA, so the brain's seat callbacks are ordered on the real count. Same door v3, same escape hatch; the $10 re-entry proof runs through this one.",
+   "description": "The completion lane v2 (04.12): the 04.12 seat-count fix ships live - EntryPlanned carries the seat count in the event DATA, so the brain's seat callbacks are ordered on the real count. Same door v3, same escape hatch; the $10 re-entry proof runs through this one.",
    "semantics": "door()"
   },
   {
@@ -401,7 +401,7 @@
    "address": "0x1CfFB2cee00F2381ceC73CDf2f60aF625E8A480c",
    "generation": "main",
    "status": "live",
-   "description": "The lane-2 reactive brain: seeded day tapes (the strict windows), two ears on finisher-2, the seat-count read from the event DATA (the 23ed04e fix). Fed as a depot ward (floor 0.2/portion 0.1); NO bootstrap - the depot feeds it from the first tick.",
+   "description": "The lane-2 reactive brain: seeded day tapes (the strict windows), two ears on finisher-2, the seat-count read from the event DATA (the 04.12 seat-count fix). Fed as a depot ward (floor 0.2/portion 0.1); NO bootstrap - the depot feeds it from the first tick.",
    "semantics": "tapedFeedCount()"
   },
   {
@@ -751,7 +751,7 @@
   }
  },
  "links": {
-  "repo": "https://github.com/grottnnov/reactorvault",
+  "repo": "https://github.com/Valuyskov-code/reactorvault",
   "license": "MIT",
   "quickstart": "README.md - Quickstart (an hour, testnet from zero)"
  }
