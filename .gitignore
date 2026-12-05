@@ -8,3 +8,4 @@ broadcast/
 
 # generated analysis artifacts (feed registry, spectrum, pool discovery)
 evidence
+__pycache__/
