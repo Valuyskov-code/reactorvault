@@ -5,6 +5,9 @@ built on [Reactive Network](https://reactive.network).** Tokenized
 equities trade around the clock while the reference market sleeps —
 a position needs a guard that never sleeps. *Set it and forget it.*
 
+**Live landing:** <https://valuyskov-code.github.io/reactorvault/> — the consumer-facing
+page with a portfolio checker that reads the live chain.
+
 [![CI](https://github.com/Valuyskov-code/reactorvault/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Valuyskov-code/reactorvault/actions/workflows/ci.yml)
 
 The project grew one layer at a time: a watchdog patrol that keeps
