@@ -29,10 +29,10 @@
 # guards on stock tokens are new): feed cadence as burn/freshness
 # metric, and the relative position-size cap.
 #
-# INPUT: internal/docs/evidence/feed-registry-<date>.json (the pairs
+# INPUT: evidence/feed-registry-<date>.json (the pairs
 # join; re-run script/feed-registry.sh if stale). Every address and
 # every number below is re-measured LIVE on each run.
-# OUTPUT: internal/docs/evidence/rh-spectrum-<date>.json + a ranked
+# OUTPUT: evidence/rh-spectrum-<date>.json + a ranked
 # table on stdout. EXIT: 0 = at least one asset passed all gates;
 # 1 = none did (STOP — the offerable spectrum is empty).
 #
@@ -60,7 +60,7 @@ ROUNDS=50              # feed history depth per asset
 VOL_LOW_MAX=2.5 VOL_MID_MAX=4.0
 ETF_SET="SPY QQQ DIA IWM VTI VOE"
 
-EVID_DIR=internal/docs/evidence
+EVID_DIR=evidence
 FEED_EVID=$(ls -1 "$EVID_DIR"/feed-registry-*.json 2>/dev/null | sort | tail -1)
 [ -n "$FEED_EVID" ] || { echo "FAIL: no feed-registry evidence; run script/feed-registry.sh first"; exit 1; }
 echo "== input: $FEED_EVID =="
@@ -68,7 +68,7 @@ echo "== input: $FEED_EVID =="
 # Resumable: point RH_SELECT_WORK at an earlier run's directory to
 # reuse its phases (pools.json skips the scan, feed-stats.json skips
 # phase 3). A filter bug must never cost the scan hour again.
-WORK=${RH_SELECT_WORK:-$(mktemp -d /tmp/opencode/rh-select.XXXXXX)}
+WORK=${RH_SELECT_WORK:-$(mktemp -d /tmp/reactorvault-select.XXXXXX)}
 mkdir -p "$WORK"
 echo "== phase 1: pool scan (both orientations, 10M chunks) =="
 if [ -s "$WORK/pools.json" ]; then
@@ -327,8 +327,8 @@ out = {'generated': datetime.datetime.now(datetime.timezone.utc).isoformat(),
        'gates': {'minDepthUsd': 100000, 'maxFee': 3000, 'positionCap': '1% of depth', 'volLevels': {'low': '<=2.5%/day', 'medium': '<=4.0%/day', 'high': '>4.0%/day'}},
        'assets': rows}
 import os
-os.makedirs('internal/docs/evidence', exist_ok=True)
-path = f"internal/docs/evidence/rh-spectrum-{datetime.datetime.now():%y%m%d}.json"
+os.makedirs('evidence', exist_ok=True)
+path = f"evidence/rh-spectrum-{datetime.datetime.now():%y%m%d}.json"
 json.dump(out, open(path, 'w'), indent=1)
 print(f'\neligible spectrum: {len(ok)}/{len(rows)}; evidence: {path}')
 PYEOF
@@ -336,7 +336,7 @@ PYEOF
 # exit 1 when nothing passed the gates
 python3 - <<'PYEOF'
 import glob, json, sys
-p = sorted(glob.glob('internal/docs/evidence/rh-spectrum-*.json'))[-1]
+p = sorted(glob.glob('evidence/rh-spectrum-*.json'))[-1]
 ok = [a for a in json.load(open(p))['assets'] if a['eligible']]
 sys.exit(0 if ok else 1)
 PYEOF

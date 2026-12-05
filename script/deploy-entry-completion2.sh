@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy-entry-completion2.sh — the FIX redeploy (04.12, HANDOFF step 4):
+# deploy-entry-completion2.sh — the FIX redeploy (04.12, the plan step 4):
 # the completion lane v2 WITHOUT a new door (the v3 door 0x49F6099A…
 # stays; the client seats are already imported there). The 04.12 seat-count fix
 # (EntryPlanned carries the seat count in the event DATA, not topic3)
@@ -124,4 +124,4 @@ if [ "$RUN_LIVE" = 1 ]; then
 fi
 echo "export MAIN_FINISHER2=$FIN MAIN_ENTRY_BRAIN2=$BRAIN MAIN_ENTRY_V2C=$EB"
 echo "NEXT: RUN_LIVE=1 ENTRY_BRAIN=$BRAIN bash script/rh-seed-tapes.sh   (the 9 tapes, idempotent)"
-echo "NEXT: python3 script/reactive-mcp-d subs $BRAIN mainnet            (2 ears expected)"
+echo "NEXT: verify via the vendor MCP (https://mcp.rnk.dev): subs $BRAIN mainnet (2 ears expected)"

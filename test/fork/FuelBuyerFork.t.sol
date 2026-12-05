@@ -14,7 +14,7 @@ contract FuelBuyerForkTest is Test {
 
     /// The live Sepolia callback proxy — the only allowed deliverer.
     address constant PROXY = 0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4;
-    /// The live faucet (INSTRUCTIONS 63-70): request{value}(recipient).
+    /// The live faucet: request{value}(recipient).
     address constant FAUCET = 0x9b9BB25f1A81078C544C829c5EB7822d747Cf434;
 
     FuelBuyer buyer;

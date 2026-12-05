@@ -91,4 +91,4 @@ if [ "$RUN_LIVE" = 1 ]; then
 fi
 echo "export REFUEL_CONVERTER=$CONV REFUEL_BUYER=${B:-$BUYER}"
 echo "NEXT: fund the buyer (USDC float + ETH fees), then refuelNow() — the live run"
-echo "NEXT: python3 script/reactive-mcp-d subs $CONV mainnet            (1 ear expected)"
+echo "NEXT: verify via the vendor MCP (https://mcp.rnk.dev): subs $CONV mainnet (1 ear expected)"

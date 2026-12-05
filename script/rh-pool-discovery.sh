@@ -16,7 +16,7 @@
 #      capital in stable units.
 # Output: a ranked table + the chosen PoolKey words with sources (the
 # Initialize tx + block per pool). Evidence JSON goes to
-# internal/docs/evidence/rh-pools-<date>.json (public data only).
+# evidence/rh-pools-<date>.json (public data only).
 # EXIT: 0 = a pool passed every filter; 1 = none did (STOP — do not
 # hardcode; widen the pair or report the gap).
 #
@@ -30,6 +30,9 @@
 set -euo pipefail
 export PATH="$PATH:${HOME:-/root}/.foundry/bin"
 cd "$(dirname "$0")/.."
+
+WORK=$(mktemp -d /tmp/reactorvault-pools.XXXXXX)
+[ -d evidence ] || mkdir -p evidence
 
 RPC=${RH_RPC:-https://rpc.mainnet.chain.robinhood.com}
 
@@ -73,7 +76,7 @@ HEAD=$(rpc '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' | p
 echo "  head = $HEAD"
 
 echo "== scanning Initialize logs (10M-block chunks, full topic spec) =="
-python3 - "$C0" "$C1" "$HEAD" <<'PYEOF' > /tmp/opencode/rh-init-logs.jsonl
+python3 - "$C0" "$C1" "$HEAD" <<'PYEOF' > "$WORK/rh-init-logs.jsonl"
 import json, subprocess, sys, time
 c0, c1, head = sys.argv[1].lower().replace('0x',''), sys.argv[2].lower().replace('0x',''), int(sys.argv[3])
 C0 = '0x' + c0.rjust(64, '0'); C1 = '0x' + c1.rjust(64, '0')
@@ -119,13 +122,13 @@ while b <= head:
 for pid, rec in seen.items(): print(json.dumps(rec))
 sys.stderr.write(f'unique pools: {len(seen)}\n')
 PYEOF
-N=$(wc -l < /tmp/opencode/rh-init-logs.jsonl)
+N=$(wc -l < "$WORK/rh-init-logs.jsonl")
 echo "  unique pools: $N"
 
 echo "== live ranking (StateView) =="
-python3 - <<'PYEOF' > /tmp/opencode/rh-pools-ranked.txt
-import json, subprocess, sys, time
-pools = [json.loads(l) for l in open('/tmp/opencode/rh-init-logs.jsonl')]
+PYWORK="$WORK" python3 - <<'PYEOF' > "$WORK/rh-pools-ranked.txt"
+import json, os, subprocess, sys, time
+pools = [json.loads(l) for l in open(os.environ['PYWORK'] + '/rh-init-logs.jsonl')]
 SV = '0xf3334192d15450cdd385c8b70e03f9a6bd9e673b'
 rpc = 'https://rpc.mainnet.chain.robinhood.com'
 def castcall(sig, arg):
@@ -164,18 +167,18 @@ if ok:
     print(f"  fee = {c['fee']}, tickSpacing = {c['tickSpacing']}, hooks = 0x0")
     print(f"  poolId = {c['poolId']}")
     print(f"  source: Initialize at block {c['initBlock']}, tx {c['initTx']} (measured live)")
-    json.dump(rows, open('/tmp/opencode/rh-pools-all.json','w'), indent=1)
+    json.dump(rows, open(os.environ['PYWORK'] + '/rh-pools-all.json','w'), indent=1)
 else:
     print('\nNO POOL PASSED THE FILTERS — do not hardcode; report the gap')
-    json.dump(rows, open('/tmp/opencode/rh-pools-all.json','w'), indent=1)
+    json.dump(rows, open(os.environ['PYWORK'] + '/rh-pools-all.json','w'), indent=1)
 PYEOF
-cat /tmp/opencode/rh-pools-ranked.txt
+cat "$WORK/rh-pools-ranked.txt"
 
-# evidence artifact (public data only) into the internal vault
-EVID="internal/docs/evidence/rh-pools-$(date +%y%m%d).json"
+# evidence artifact (public data only)
+EVID="evidence/rh-pools-$(date +%y%m%d).json"
 python3 - <<PYEOF
 import json
-rows = json.load(open('/tmp/opencode/rh-pools-all.json'))
+rows = json.load(open('${WORK}/rh-pools-all.json'))
 out = {
   'generated': '$(date -Iseconds)',
   'chain': 4663,
@@ -187,5 +190,5 @@ json.dump(out, open('$EVID','w'), indent=1)
 print(f"evidence: $EVID")
 PYEOF
 
-grep -q 'CHOSEN' /tmp/opencode/rh-pools-ranked.txt || exit 1
+grep -q 'CHOSEN' "$WORK/rh-pools-ranked.txt" || exit 1
 exit 0

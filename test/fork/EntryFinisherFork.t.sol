@@ -31,8 +31,8 @@ interface IFeedRh {
 contract EntryFinisherForkTest is Test {
     string rpc = vm.envOr("RH_RPC", string(""));
 
-    // pinned from the live chain (sources: RhV4SwapAdapter.t.sol, the
-    // 03.12 dossiers, the .env; every one re-verified by the checks)
+    // pinned from the live chain (sources: RhV4SwapAdapter.t.sol and
+    // the 03.12 run measurements; every one re-verified by the checks)
     address constant POOL_MANAGER = 0x8366a39CC670B4001A1121B8F6A443A643e40951;
     address constant QUOTER = 0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94;
     address constant TSLA = 0x322F0929c4625eD5bAd873c95208D54E1c003b2d;

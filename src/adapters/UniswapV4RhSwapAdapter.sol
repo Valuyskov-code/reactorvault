@@ -71,8 +71,8 @@ interface IERC20Rh {
 ///         accepted demo-scale tradeoff recorded in the ADR (a feed
 ///         cross-check is the main-deploy hardening candidate).
 /// @dev Money path: the adapter holds nothing between transactions.
-///      Inside unlockCallback (poolManager-only, the incident-#19
-///      canon: the guard lives where the money moves) the fill is
+///      Inside unlockCallback (poolManager-only, an incident lesson:
+///      the guard lives where the money moves) the fill is
 ///      checked against minOut BEFORE any settlement — a bad fill
 ///      reverts the whole unlock (a paid revert is better than a
 ///      silent bad fill: the executor retries on the next event).

@@ -27,7 +27,7 @@
 # touches the repo state.
 set -euo pipefail
 
-CACHE=${XDG_CACHE_HOME:-/tmp/opencode}/rh-ladder
+CACHE=${XDG_CACHE_HOME:-/tmp}/rh-ladder
 mkdir -p "$CACHE"
 
 TICKERS="SPY AAPL TSLA META MSTR MSFT NVDA USO GOOGL"

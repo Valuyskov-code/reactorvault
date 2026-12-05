@@ -94,7 +94,7 @@ Uniswap v4 singleton on chain 4663, proven on a live mainnet fork.
   measurement; the fill is bound against minOut BEFORE any
   settlement, payment is exact-delta, `take()` pays the original
   caller (the safe) — the adapter holds nothing between calls. The
-  unlock callback is pool-manager-only (incident-#19 canon).
+  unlock callback is pool-manager-only (an incident lesson).
 - **`script/rh-pool-discovery.sh`**: enumerates every
   `Initialize` for the pair on the live chain (the full-topic getLogs
   trick — the RH RPC silently empties wide topic-filtered ranges),
@@ -121,7 +121,7 @@ Uniswap v4 singleton on chain 4663, proven on a live mainnet fork.
 The Robinhood risk guardian lands in the code: the brain computes WHEN from
 price history, the executor verifies NOW against the live feed, the
 guard safe computes HOW MUCH and swaps. Decision record:
-`ADR-GUARD-RULES` (internal).
+`ADR-GUARD-RULES` (design notes).
 
 ### Added
 - **Guard rules in the brain** (RulesEngine): per-feed rules keyed by
@@ -160,7 +160,7 @@ guard safe computes HOW MUCH and swaps. Decision record:
 
 The prepaid client pocket and the cashier refuel circuit are gone: an
 action pays for itself. Architectural decision record:
-`ADR-GAS-ARCHITECTURE` (internal).
+`ADR-GAS-ARCHITECTURE` (design notes).
 
 ### Removed
 - **GasPayer (the cashier)** is out of the family: no refuel orders, no
@@ -213,8 +213,8 @@ driven hardening round (judge review 22.11).
 ### Changed
 - English-only codebase: every Russian comment translated (~470 lines),
   measurements and incident references preserved verbatim.
-- Internal ops tooling (stand sensor, Reactive MCP wrapper) removed from
-  the tracked tree — kept locally.
+- Local ops tooling (sensors, MCP wrappers) runs outside the tracked
+  tree.
 - `withdrawAll` (AssetVault, GasVault, Erc20AssetVault) emits `Withdrawn`
   before the external transfer (Uniswap P9: events before calls).
 - Deploy scripts point at local sources (repo-local paths only); keys are

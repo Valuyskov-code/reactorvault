@@ -35,7 +35,8 @@
 # same session (an anvil fork confirmed the gas diagnosis). The
 # converter's starting reserve 0.1 lREACT (depositTo from A) — the
 # sensor GREEN. Outcome: conv3 0x63ae…2A15 (precompute 1:1), buyer3
-# 0xAD9a…EA88, till 0.04, subscriptions ×2 (MCP: proven), the old
+# 0xAD9a…EA88, till 0.04, subscriptions ×2 (verified live via the
+# vendor MCP), the old
 # pair retired, the ward registry moved over.
 #
 # Environment: DEPLOYER_PRIVATE_KEY, .env (W2_FUND, W2_CONVERTER,

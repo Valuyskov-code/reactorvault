@@ -4,8 +4,8 @@
 # 24/5 vendor cadence: Friday night ticks are possible, Sat/Sun are not),
 # then records the evidence trail — the origin event (4663 logs), the
 # brain's react tx (1597), the GuardFired/GuardActed/swap on the executor
-# side — into /tmp/opencode/demo-0412/night-watch.log. Evidence, not action:
-# the watcher never sends a transaction.
+# side — into the night-watch log ($NIGHT_WATCH_LOG, default
+# /tmp/reactorvault-night-watch.log). Evidence, not action:
 set -uo pipefail
 export PATH="$PATH:${HOME:-/root}/.foundry/bin"
 
@@ -15,7 +15,7 @@ B7=0x10f569bb7091976b565D5688Bc4ea9EA849111d8
 EXEC=0x479ea63Ff2DFc4C553611BE0d87445EFf2C62136
 A_E=0xbb11a21267cfdb63d4935d99a499133dd1744acb
 S_E=0x78bcb218fa04b9b3a278ebc865ed320bf8defbac
-LOG=/tmp/opencode/demo-0412/night-watch.log
+LOG=${NIGHT_WATCH_LOG:-/tmp/reactorvault-night-watch.log}
 
 log() { echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
 

@@ -57,16 +57,17 @@
 #   feePerAction 500_000 (0.5 USDG)      — GuardIntegration calibration
 #                                         (the owner's gate decision:
 #                                         the service price)
-#   tank seed 0.005 ETH / target 0.001   — STRATEGY 25.11 "tank ~$2"
+#   tank seed 0.005 ETH / target 0.001   — the strategy note 25.11 "tank ~$2"
 #   staleness 900 s                      — ADR-GUARD-RULES default
-#   presets 5/9/15-30, 8/15/25-50,       — HANDOFF 26.11 (vol bands of
-#            18/30/40-75, band ±10%,       the spectrum: low ≤2.5%/d,
+#   presets 5/9/15-30, 8/15/25-50,       — the decision register 26.11
+#            18/30/40-75, band ±10%,       (vol bands of the spectrum: low ≤2.5%/d,
 #            cooldown 1 h, maxStale 900    med ≤4, high >4)
 #   duty tariff $0.15/mo (150000)         — ADR-DUTY: actual burn x1.10
-#                                         (MCP-gated before the #5 deploy)
+#                                         (verified via the vendor MCP
+#                                         before the #5 deploy)
 #   gapMonths 4.8/6.3/11.3 (x10: 48/63/113) — ADR-DUTY, registry 01.12
 #   pocket = tariff x G + $0.5             — the factory computes at the door
-#   spectrum 9 assets                    — rh-spectrum-261126.json
+#   spectrum 9 assets                    — evidence/rh-spectrum-261126.json
 #                                         (measured 26.11)
 #   proxy 4663 0x476F…3585                — Reactive-Network
 #                                         system-smart-contracts PR #16
@@ -75,7 +76,7 @@
 #   MAIN_REACT_BANK (no default)          — the premortem number: Σ
 #                                         (cadence × per-react) ×
 #                                         margin 3–5, measured via
-#                                         reactive-mcp-d cost BEFORE
+#                                         the vendor MCP (cost) BEFORE
 #                                         the gate. The deposit IS the
 #                                         burn cap (no funds = silent
 #                                         stop, the vendor canon).

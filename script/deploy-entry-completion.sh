@@ -107,5 +107,5 @@ cast call "$DOOR" 'vaultKnown(address)(bool)' 0xc2e6421db984690e0e821e29537d91cb
 echo "  executor.guardFactory:"
 cast call "$EXEC" 'guardFactory()(address)' --rpc-url $RPC_RH
 echo "NEXT: RUN_LIVE=1 ENTRY_BRAIN=$BRAIN bash script/rh-seed-tapes.sh   (the 9 tapes)"
-echo "NEXT: python3 script/reactive-mcp-d subs $BRAIN mainnet            (2 ears expected)"
+echo "NEXT: verify via the vendor MCP (https://mcp.rnk.dev): subs $BRAIN mainnet (2 ears expected)"
 echo "export MAIN_DOOR_V3=$DOOR MAIN_FINISHER=$FIN MAIN_ENTRY_BRAIN=$BRAIN MAIN_ENTRY_V2=$EB"

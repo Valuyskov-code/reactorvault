@@ -210,7 +210,7 @@ contract EntryBrain is AbstractReactive {
         }
     }
 
-    /// @notice Delivery payments / debt covering (the incident-#15
+    /// @notice Delivery payments / debt covering (an incident lesson:
     ///         canon — debt > 0 silently holds deliveries).
     function coverDebt() external {
         _coverDebt();

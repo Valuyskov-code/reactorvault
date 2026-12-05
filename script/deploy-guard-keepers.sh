@@ -24,7 +24,7 @@
 #      only — no rule changes): 12 → 10.2 (A@1597 holds 11.79 REACT,
 #      the pair deploy + wiring gas ≈ 0.5-0.8 REACT at basefee 100
 #      gwei must fit in the same wallet); multi-arg casts unquoted
-#      (incident #20 canon — the quoted form fails "encode length
+#      (an incident lesson — the quoted form fails "encode length
 #      mismatch", re-verified by the rehearsal decode).
 #
 # BURN BUDGET (SCSVS G1.9 — refill per period, measured):
@@ -92,5 +92,5 @@ cast call "$FUND" 'wardCount()(uint256)' --rpc-url "$RPC_MAIN"
 echo "  dog balance: $(cast balance $DOG --rpc-url $RPC_MAIN) REACT"
 echo "  depot balance: $(cast balance $FUND --rpc-url $RPC_MAIN) REACT"
 echo "  A@1597 remainder: $(cast balance $A --rpc-url $RPC_MAIN) REACT"
-echo "  next: python3 script/reactive-mcp-d subs $DOG mainnet   (8 subscriptions expected)"
-echo "  next: python3 script/reactive-mcp-d cost $DOG mainnet   (burn calibration)"
+echo "  next: verify via the vendor MCP (https://mcp.rnk.dev): subs $DOG mainnet (8 subscriptions expected)"
+echo "  next: vendor MCP (https://mcp.rnk.dev): cost $DOG mainnet (burn calibration)"

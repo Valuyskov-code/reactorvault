@@ -47,7 +47,7 @@ BUYER=${W2_BUYER:?W2_BUYER in .env}
 # these are deploy-time provisioning, retuned via setters with events)
 TANK_SEED=${W3_TANK_SEED:-0.05ether}
 
-# Sepolia DeFi (INSTRUCTIONS 11.11, fork tests cross-checked live)
+# Sepolia DeFi (the 11.11 decision, fork tests cross-checked live)
 MORPHO=0xd011EE229E7459ba1ddd22631eF7bF528d424A14
 AAVE_POOL=0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951
 IRM=0x8C5dDCD3F601c91D1BF51c8ec26066010ACAbA7c

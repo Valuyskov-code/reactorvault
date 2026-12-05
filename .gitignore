@@ -1,18 +1,10 @@
+# build artifacts
 out/
 cache/
 broadcast/
+
+# never commit secrets or local configuration
 .env
-docs/buildathon/evidence/secrets*
-sensor-report.txt
-sensor-cron.log
 
-# internal ops tooling (kept locally, out of the public track)
-script/stand-sensor.sh
-script/reactive-mcp-d
-
-# internal knowledge vault (secrets-style: local only, never in git)
-internal/
-sensor-main-report.txt
-sensor-main-cron.log
-sensor-cron.log
-keeper-cron.log
+# generated analysis artifacts (feed registry, spectrum, pool discovery)
+evidence

@@ -44,7 +44,7 @@ contract UniswapV4RhSwapAdapterTest is Test {
         new UniswapV4RhSwapAdapter(PM, QUOTER, key);
     }
 
-    /// Incident-#19 canon: every money-moving entry checks its own
+    /// Incident lesson: every money-moving entry checks its own
     /// caller. Two layers: unlockCallback takes only the PoolManager,
     /// _swapCallback takes only this contract (the self-call).
     function testCallbackRejectsStrangers() public {

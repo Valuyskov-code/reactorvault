@@ -23,7 +23,7 @@
 set -euo pipefail
 export PATH="$PATH:${HOME:-/root}/.foundry/bin"
 
-SRC=${1:-internal/docs/evidence/rh-spectrum-261126.json}
+SRC=${1:-evidence/rh-spectrum-261126.json}
 OUT=${2:-/dev/stdout}
 RPC_RH=${RH_RPC:-https://rpc.mainnet.chain.robinhood.com}
 CA_URL="https://api.robinhood.com/rhj/corporate-actions"

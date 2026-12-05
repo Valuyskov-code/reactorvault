@@ -724,7 +724,7 @@
  ],
  "evidence": {
   "demoCapitalCircle": {
-   "note": "The full product loop live, 03.12: a TSLA exit -> Across to Base -> ONE signature (permit -> EntryOrdered -> FundsDeposited) -> the algorithm picked AAPL+SPY (level 1) -> client-owned seats armed by the brain. Dossier: internal evidence (demo-circle-0312.md).",
+   "note": "The full product loop live, 03.12: a TSLA exit -> Across to Base -> ONE signature (permit -> EntryOrdered -> FundsDeposited) -> the algorithm picked AAPL+SPY (level 1) -> client-owned seats armed by the brain.",
    "entryTx": "0x296f3086bfd8687da544f393831cc7c2b2e6b767053d1e9335c4a164980a4fd8"
   },
   "keepAliveWiring": {

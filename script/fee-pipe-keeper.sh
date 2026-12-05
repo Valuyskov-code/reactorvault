@@ -30,7 +30,7 @@
 #        live runs only — the key lives in ~/.secrets, never in the repo).
 #
 # Known white spots (post-submission work): no live Across quote in
-# the loop (the sandbox proxy 404s app.across.to; the 99% bound is
+# the loop (a filtering proxy 404s app.across.to; the 99% bound is
 # the conservative fallback); unfilled-bridge-order recovery path is
 # unverified against the live SpokePool ABI.
 set -euo pipefail

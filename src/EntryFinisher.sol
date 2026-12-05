@@ -338,7 +338,7 @@ contract EntryFinisher is AbstractCallback, IAcrossMessageHandler {
         emit Escaped(msg.sender, amount);
     }
 
-    /// @notice Delivery payments / debt covering (the incident-#15
+    /// @notice Delivery payments / debt covering (an incident lesson:
     ///         canon: debt > 0 silently holds ALL deliveries; only
     ///         this payment clears it; anyone may call — the funds go
     ///         to the proxy for our own debt only).

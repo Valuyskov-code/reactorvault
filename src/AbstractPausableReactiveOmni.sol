@@ -8,8 +8,8 @@ import {ISystemContract} from "reactive-lib-omni/interfaces/ISystemContract.sol"
  * @title AbstractPausableReactiveOmni
  * @notice A port of the legacy AbstractPausableReactive (reactive-lib) to
  *         the omni library (reactive-lib-omni, SYSTEM = 0x8888) — phase B1,
- *         TODO.md 15.10. The omni library has no pause/resume base
- *         (NATIVE-ARCHITECTURE §3 item 11): subscribe/unsubscribe go through
+ *         decided 15.10. The omni library has no pause/resume base:
+ *         subscribe/unsubscribe go through
  *         the SYSTEM endpoint 0x8888.
  * @dev Differences from the legacy base:
  *      - service (variable) → SYSTEM (constant 0x8888);

@@ -36,8 +36,8 @@ interface IStateViewRh {
 ///      TSLA/USDG pool, the real V4Quoter. Skips without RH_RPC.
 ///
 ///      Pinned 26.11 from live measurement (every address re-verified
-///      by the live checks below; sources in script/rh-pool-discovery.sh
-///      and internal/docs/evidence/rh-pools-261126.json):
+///      by the live checks below; source: script/rh-pool-discovery.sh,
+///      which regenerates the evidence JSON):
 ///      - PoolManager 0x8366a39c…40951: official Uniswap v4 deployments
 ///        page (chain 4663), 24,009 bytes of live code.
 ///      - V4Quoter 0x8Dc178eF…98F94, StateView 0xf3334192…673b: same

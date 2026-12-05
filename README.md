@@ -5,6 +5,8 @@ built on [Reactive Network](https://reactive.network).** Tokenized
 equities trade around the clock while the reference market sleeps —
 a position needs a guard that never sleeps. *Set it and forget it.*
 
+[![CI](https://github.com/Valuyskov-code/reactorvault/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Valuyskov-code/reactorvault/actions/workflows/ci.yml)
+
 The project grew one layer at a time: a watchdog patrol that keeps
 the system alive, a self-healing vault economy that pays its own
 gas, and now the risk guardian — the brain computes WHEN from price
@@ -342,8 +344,9 @@ seats, so the demo stand is already self-sustaining.
 - **Ladder presets (backtest, disclosed):** 5 years of daily closes,
   9 tickers, 27 (ticker × level) pairs — the tightest preset cuts
   max drawdown of the wildest names by 60+ points at a visible
-  cost (details: the measured drawdown/cost tables in the ladder
-  validation dossier). Frequency is sane: median 3–4 exits a year.
+  cost (details: the measured drawdown/cost tables — regenerate
+  them with `script/rh-ladder-validate.sh`). Frequency is sane:
+  median 3–4 exits a year.
 - **The keep-alive economics (live):** the family burns ~2.5
   REACT/day; the depot holds 10 REACT and feeds wards by real
   `reserves − debts` numbers — horizon ≈ 7 days at demo scale,
@@ -388,8 +391,8 @@ Reactive Network delivered the reaction to the brain
 to end; the reaction reverted on a decode seam — the live emitter
 indexes its args, the decoder expected the classic layout —
 caught by a red test the same hour, fixed, and re-deployed as
-brain #7 with both layouts covered (`0x10f569bb…`, subscriptions
-re-wired to the real emitters). **The first tick on #7 lands
+brain #7 (contract `0x10f569bb…`) with both layouts covered,
+subscriptions re-wired to the real emitters. **The first tick on #7 lands
 Monday 14:30 UTC** (equity feeds sleep over the weekend —
 measured, not assumed): the seats are armed and the honest stops
 are set; the live sale proof follows the market open.
@@ -430,23 +433,24 @@ the $1 sweep threshold, exactly the designed silence.
       the two-sided guard safe and the Robinhood feed registry (see
       *The risk guardian* above) — the 4663 mainnet stand is the next
       step (planned 28-30.11)
-- [ ] W3: engineering pass + gas-economy rework — "pay on delivery":
+- [x] W3: engineering pass + gas-economy rework — "pay on delivery":
       an action pays for itself (fees accrued as accounting entries,
       collected at cash events — deposit, redeem, capital transit);
       no prepaid gas pockets, no fixed % of deposits — fixed,
       cost-based fees only (gas units × current gas price × margin);
       a settlement buffer always stays free in the safe; an anomalous
       fee is auto-refused by the safe itself; the treasury is split
-      into a REACT-obligations half and an execution half + family
-      redeploy
-- [ ] Mainnet (Reactive 1597): Base as the conservative retail chain,
-      Uniswap + Reactive Bridge adapter for the fuel loop, multi-token
-      entry
+      into a REACT-obligations half and an execution half. Shipped as
+      the main-family chassis (1597 + 4663, live since 01.12); the
+      Sepolia testnet stand stays W2.2
+- [ ] Production pass: the autonomous refuel adapter end to end (armed
+      — a full depot is the quiet state, not a gap), multi-token
+      entry, organic yield markets, audits
 
 ## Security
 
-Testnet software, unaudited. Not production-ready; do not deposit
-funds you cannot afford to lose.
+Unaudited, demo-scale mainnet stand. Not production-ready; do not
+deposit funds you cannot afford to lose.
 
 ## License
 

@@ -17,7 +17,7 @@
 # feed hunger is counted BEFORE any subscription is armed.
 # NO third-party datasets (hood20 license discipline).
 #
-# OUTPUT: internal/docs/evidence/feed-registry-<date>.json (public
+# OUTPUT: evidence/feed-registry-<date>.json (public
 # data only: addresses, prices, cadence) + a summary on stdout.
 # EXIT: 0 = at least one verified pair and zero failed verifications;
 # 1 = a chosen pair failed the live check (STOP — do not subscribe).
@@ -31,7 +31,8 @@ RPC_RH=${RH_RPC:-https://rpc.mainnet.chain.robinhood.com}
 RDD_URL="https://reference-data-directory.vercel.app/feeds-robinhood-mainnet.json"
 RHJ_URL="https://api.robinhood.com/rhj/assets"
 DEMO_TICKERS=${DEMO_TICKERS:-"TSLA,NVDA,AAPL"}
-OUT="internal/docs/evidence/feed-registry-$(date -u +%y%m%d).json"
+OUT="evidence/feed-registry-$(date -u +%y%m%d).json"
+[ -d evidence ] || mkdir -p evidence
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -158,7 +159,7 @@ out = {
     "note": "feed price already includes the corporate-action multiplier (docs: Total Return Value); the guard math never applies it twice",
     "pairs": registry,
 }
-path = "internal/docs/evidence/feed-registry-%s.json" % datetime.datetime.now(datetime.timezone.utc).strftime("%y%m%d")
+path = "evidence/feed-registry-%s.json" % datetime.datetime.now(datetime.timezone.utc).strftime("%y%m%d")
 json.dump(out, open(path, "w"), indent=1)
 
 ok = [r for r in registry if r.get("verified")]
@@ -176,5 +177,4 @@ if failed:
 print(f"evidence: {path}")
 PYEOF
 
-[ -d internal/docs/evidence ] || mkdir -p internal/docs/evidence
 echo "registry written: $OUT (if the python step renamed it by UTC date, trust that file)"
