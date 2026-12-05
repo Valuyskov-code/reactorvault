@@ -16,7 +16,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--ink); font: 16px/1.65 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   a { color: var(--acc); text-decoration: none; } a:hover { text-decoration: underline; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 0 24px; }
   header { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 20; }
   .bar { display: flex; align-items: center; gap: 24px; padding: 14px 0; }
   .mark { font-size: 20px; font-weight: 700; letter-spacing: -.3px; color: var(--ink); text-decoration: none; }
@@ -25,7 +25,6 @@
   nav { display: flex; gap: 18px; margin-left: auto; flex-wrap: wrap; }
   nav a { color: var(--dim); font-size: 14px; }
   nav a:hover { color: var(--acc); text-decoration: underline; }
-  .card p a, .note a, footer p a, .fine a, details p a { text-decoration: underline; }
   .btn { display: inline-block; font: inherit; font-weight: 600; border-radius: 8px;
          padding: 10px 20px; border: 1px solid var(--line); background: var(--panel);
          color: var(--ink); cursor: pointer; text-align: center; }
@@ -50,10 +49,13 @@
   .card h3 { font-size: 16px; margin-bottom: 10px; }
   .card p { font-size: 14px; color: var(--dim); }
   .card p b { color: var(--ink); font-weight: 600; }
+  .card p a { text-decoration: underline; }
 
   /* hero */
-  .hero { padding: 88px 0 72px; }
-  .hero h1 { font-size: 44px; letter-spacing: -1px; line-height: 1.12; max-width: 780px; }
+  .hero { padding: 72px 0 64px; }
+  .hero-grid { display: grid; grid-template-columns: 230px 1fr; gap: 48px; align-items: center; }
+  @media (max-width: 760px) { .hero-grid { grid-template-columns: 1fr; text-align: left; } .hero-art { max-width: 190px; } }
+  .hero h1 { font-size: 44px; letter-spacing: -1px; line-height: 1.12; }
   .hero h1 .r { color: var(--acc); }
   .hero .sub { margin-top: 20px; font-size: 19px; color: var(--dim); max-width: 700px; }
   .hero .sub b { color: var(--ink); font-weight: 600; }
@@ -63,22 +65,21 @@
   /* assets */
   .tick { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
   .tk { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .tk .s { font-family: var(--mono); font-size: 24px; font-weight: 600; letter-spacing: -.5px; }
-  .tk .nm { font-size: 13px; color: var(--ink); margin-top: 2px; }
-  .tk .tg { display: inline-block; margin-top: 8px; font-size: 11px; font-family: var(--mono);
+  .tk .hd { display: flex; align-items: center; gap: 12px; }
+  .tk .badge { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto;
+               display: flex; align-items: center; justify-content: center;
+               font-family: var(--mono); font-size: 12.5px; font-weight: 700; }
+  .tk .s { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: -.5px; }
+  .tk .tg { display: inline-block; margin-top: 10px; font-size: 11px; font-family: var(--mono);
             color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
   .fine { font-size: 12px; color: var(--dim); margin-top: 18px; max-width: 720px; }
   .fine a { text-decoration: underline; }
 
   /* plans */
-  .plan .rungs { margin: 14px 0 10px; display: grid; gap: 6px; }
-  .rung { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
-  .rung .pc { flex: 0 0 46px; font-family: var(--mono); color: var(--ink); font-weight: 600; text-align: right; }
-  .rung .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--acc-soft); position: relative; overflow: hidden; }
-  .rung .bar i { position: absolute; inset: 0 auto 0 0; background: var(--acc); border-radius: 4px; }
-  .rung.hard .bar i { background: var(--danger); }
-  .rung.mid .bar i { background: var(--warn); }
-  .plan .pnote { font-size: 12px; color: var(--dim); margin: 12px 0 16px; }
+  .shield { display: flex; gap: 6px; margin: 14px 0 4px; align-items: center; }
+  .shield svg { width: 22px; height: 24px; }
+  .shield .cap { font-size: 12px; color: var(--dim); margin-left: 8px; }
+  .plan .pnote { font-size: 12.5px; color: var(--dim); margin: 12px 0 16px; }
   .plan .price { font-size: 13px; color: var(--dim); border-top: 1px dashed var(--line); padding-top: 12px; }
   .plan.chosen { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
 
@@ -99,7 +100,6 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; }
   .wd { margin-top: 18px; }
   .wd .note { font-size: 12px; color: var(--dim); margin-top: 8px; }
-  .wd .note a { text-decoration: underline; }
 
   /* live check */
   .check label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
@@ -116,10 +116,6 @@
   .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
           border-top-color: var(--acc); border-radius: 50%; animation: sp 0.8s linear infinite; vertical-align: -2px; }
   @keyframes sp { to { transform: rotate(360deg); } }
-
-  /* steps & proof */
-  .step .num { font-family: var(--mono); font-size: 13px; color: var(--acc); margin-bottom: 8px; }
-  .proof .hash { font-family: var(--mono); font-size: 12px; color: var(--acc); }
 
   /* dialog */
   dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0;
@@ -142,6 +138,7 @@
 
   footer { padding: 48px 0 64px; color: var(--dim); font-size: 14px; }
   footer .links a { margin-right: 18px; }
+  footer p a { text-decoration: underline; }
   footer .disc { font-size: 11.5px; line-height: 1.6; margin-top: 18px; max-width: 860px; }
   footer .disc a { text-decoration: underline; }
 </style>
@@ -156,7 +153,7 @@
       <a href="#plans">Plans</a>
       <a href="#cabinet">Cabinet</a>
       <a href="#how">How it works</a>
-      <a href="#proof">Proof</a>
+      <a href="#why">Why us</a>
       <a href="#faq">FAQ</a>
     </nav>
     <button class="btn" id="walletBtn" type="button" aria-label="Connect wallet — MetaMask">Connect wallet</button>
@@ -166,21 +163,42 @@
 <main id="top">
 
 <section class="hero" aria-labelledby="hero-h">
-  <div class="wrap">
-    <h1 id="hero-h">Borders shift.<br>The market keeps <span class="r">compounding</span>.</h1>
-    <p class="sub">Legal, self-custody access to the world's largest market of real assets —
-    the <b>dividend-paying leaders of technology</b> — from 120+ countries, without a US
-    brokerage account. You set the boundaries once; a guard that never sleeps protects
-    your basket around the clock and hands your money back <b>whenever you say so</b>.</p>
-    <div class="cta-row">
-      <button class="btn primary" id="investBtn" type="button">Invest</button>
-      <a class="btn ghost" href="#how">How it works</a>
+  <div class="wrap hero-grid">
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 200 240" width="100%" role="img" aria-label="A vessel holding a blue faceted droplet">
+        <defs>
+          <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7cc4ff"/>
+            <stop offset="1" stop-color="#0969da"/>
+          </linearGradient>
+        </defs>
+        <!-- the vessel (situla): rim, tapered body, small side handles -->
+        <path d="M60,34 C56,84 58,142 70,198 Q100,216 130,198 C142,142 144,84 140,34"
+              fill="var(--panel)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M60,34 Q100,24 140,34" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M59,33 C48,20 56,10 68,19" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M141,33 C152,20 144,10 132,19" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+        <!-- the droplet: faceted like a gem, afloat below the vessel's middle -->
+        <polygon points="100,118 122,146 100,160 78,146" fill="url(#drop)"/>
+        <polygon points="78,146 100,160 122,146 100,182" fill="url(#drop)" opacity="0.72"/>
+      </svg>
     </div>
-    <div class="chips" aria-label="Key properties">
-      <span class="pill"><b>Your keys</b> — non-custodial</span>
-      <span class="pill"><b>Exit anytime</b> — one click</span>
-      <span class="pill"><b>24/7</b> — even when markets sleep</span>
-      <span class="pill"><b>From $10</b> — no percent of deposit</span>
+    <div>
+      <h1 id="hero-h">Borders shift.<br>The market keeps <span class="r">compounding</span>.</h1>
+      <p class="sub">Legal, self-custody access to the world's largest market of real assets —
+      the <b>dividend-paying leaders of technology</b> — from 120+ countries, without a US
+      brokerage account. You set the boundaries once; your guard protects the basket
+      around the clock and hands your money back <b>whenever you say so</b>.</p>
+      <div class="cta-row">
+        <button class="btn primary" id="investBtn" type="button">Invest</button>
+        <a class="btn ghost" href="#how">How it works</a>
+      </div>
+      <div class="chips" aria-label="Key properties">
+        <span class="pill"><b>Your keys</b> — non-custodial</span>
+        <span class="pill"><b>Exit anytime</b> — one click</span>
+        <span class="pill"><b>24/7</b> — even when markets sleep</span>
+        <span class="pill"><b>From $10</b> — no percent of deposit</span>
+      </div>
     </div>
   </div>
 </section>
@@ -188,18 +206,18 @@
 <section id="assets" aria-labelledby="assets-h">
   <div class="wrap">
     <h2 id="assets-h"><span class="n">01</span>The names you already know</h2>
-    <p class="lead">Your basket is ranked live from measured volatility and liquidity —
-    these are the current spectrum's members. <b>You buy the leaders, not a black box.</b></p>
+    <p class="lead">Your basket is built from the most recognizable names in the market —
+    ranked live by volatility and liquidity. <b>You buy the leaders, not a black box.</b></p>
     <div class="tick">
-      <div class="tk"><div class="s">AAPL</div><div class="nm">Apple</div><span class="tg">equity · dividends</span></div>
-      <div class="tk"><div class="s">MSFT</div><div class="nm">Microsoft</div><span class="tg">equity · dividends</span></div>
-      <div class="tk"><div class="s">NVDA</div><div class="nm">NVIDIA</div><span class="tg">equity · growth</span></div>
-      <div class="tk"><div class="s">GOOGL</div><div class="nm">Alphabet</div><span class="tg">equity · growth</span></div>
-      <div class="tk"><div class="s">META</div><div class="nm">Meta</div><span class="tg">equity · growth</span></div>
-      <div class="tk"><div class="s">TSLA</div><div class="nm">Tesla</div><span class="tg">equity · high vol</span></div>
-      <div class="tk"><div class="s">MSTR</div><div class="nm">MicroStrategy</div><span class="tg">equity · high vol</span></div>
-      <div class="tk"><div class="s">SPY</div><div class="nm">S&amp;P 500</div><span class="tg">ETF · broad index</span></div>
-      <div class="tk"><div class="s">USO</div><div class="nm">US Oil Fund</div><span class="tg">ETF · energy</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#e8eaed;color:#2c2c2e">AAPL</span><span class="s">AAPL</span></div><span class="tg">Apple · dividends</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#cfe7fb;color:#00589c">MSFT</span><span class="s">MSFT</span></div><span class="tg">Microsoft · dividends</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#e3f2c9;color:#4a6b00">NVDA</span><span class="s">NVDA</span></div><span class="tg">NVIDIA · growth</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#d8e5fd;color:#1a4fd6">GOOGL</span><span class="s">GOOGL</span></div><span class="tg">Alphabet · growth</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#d9e6ff;color:#0b4fc0">META</span><span class="s">META</span></div><span class="tg">Meta · growth</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#fbdcdc;color:#b31217">TSLA</span><span class="s">TSLA</span></div><span class="tg">Tesla · high growth</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#fde3cc;color:#8f4a00">MSTR</span><span class="s">MSTR</span></div><span class="tg">MicroStrategy · high growth</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#dbe2ec;color:#1f3a5f">SPY</span><span class="s">SPY</span></div><span class="tg">S&amp;P 500 · broad index</span></div>
+      <div class="tk"><div class="hd"><span class="badge" style="background:#e6ddd2;color:#3d2b1f">USO</span><span class="s">USO</span></div><span class="tg">US Oil Fund · energy</span></div>
     </div>
     <p class="fine">Company names identify the underlying assets of the stock tokens
     (nominative use). ReactorVault is not affiliated with, or endorsed by, any of these
@@ -209,52 +227,56 @@
 
 <section id="plans" aria-labelledby="plans-h">
   <div class="wrap">
-    <h2 id="plans-h"><span class="n">02</span>Three ways to be protected</h2>
-    <p class="lead">One decision: how much room you give the market before the guard sells.
-    The ladder is the same for every plan — <b>warn → trim → sell half → sell all</b> —
-    only the distance to the floor changes.</p>
+    <h2 id="plans-h"><span class="n">02</span>Three plans. One decision.</h2>
+    <p class="lead">How much room do you give the market? <b>Pick a plan — our algorithms
+    take it from there.</b> You can change your mind anytime.</p>
     <div class="cols" id="planCards">
 
-      <div class="card plan" data-plan="Conservative" data-warn="5" data-mid="9" data-hard="15+">
-        <h3>Conservative</h3>
-        <p>React early, sleep well. The guard steps in at the first 5% dip from your
-        high-water mark — more frequent exits, shallow drawdowns.</p>
-        <div class="rungs" role="img" aria-label="Ladder: trim at 5 percent, sell half at 9 percent, sell all from 15 percent">
-          <div class="rung"><span class="pc">−5%</span><span class="bar"><i style="width:20%"></i></span>trim a third</div>
-          <div class="rung mid"><span class="pc">−9%</span><span class="bar"><i style="width:36%"></i></span>sell half</div>
-          <div class="rung hard"><span class="pc">−15%</span><span class="bar"><i style="width:60%"></i></span>sell all</div>
+      <div class="card plan" data-plan="Low risk">
+        <h3>Low risk</h3>
+        <p>Protection first. Our algorithms select a calm, defensive strategy for your
+        basket: they step in early, keep losses shallow and prioritize your
+        <b>peace of mind</b>.</p>
+        <div class="shield" role="img" aria-label="Protection level: maximum, three of three">
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <span class="cap">maximum protection</span>
         </div>
-        <p class="pnote">Exact rungs adapt per asset's volatility band — set in the contract, not by an operator.</p>
-        <p class="price">$10 minimum · $1 max fee (0% of deposit) · exit anytime</p>
-        <p><button class="btn big" type="button" data-choose="Conservative">Choose Conservative</button></p>
+        <p class="pnote">Watched 24/7. When markets fall, your strategy sells automatically — early and decisively.</p>
+        <p class="price">$10 minimum · $1 max fee (0% of your deposit) · exit anytime</p>
+        <p><button class="btn big" type="button" data-choose="Low risk">Choose Low risk</button></p>
       </div>
 
-      <div class="card plan" data-plan="Balanced" data-warn="8" data-mid="15" data-hard="25+">
+      <div class="card plan" data-plan="Balanced">
         <h3>Balanced</h3>
-        <p>The middle path. Room for normal swings, protection when it matters —
-        the guard reacts from an 8% drawdown.</p>
-        <div class="rungs" role="img" aria-label="Ladder: trim at 8 percent, sell half at 15 percent, sell all from 25 percent">
-          <div class="rung"><span class="pc">−8%</span><span class="bar"><i style="width:32%"></i></span>trim a third</div>
-          <div class="rung mid"><span class="pc">−15%</span><span class="bar"><i style="width:60%"></i></span>sell half</div>
-          <div class="rung hard"><span class="pc">−25%</span><span class="bar"><i style="width:100%"></i></span>sell all</div>
+        <p>Growth with a safety net. Algorithms balance appreciation and protection,
+        adapting to each asset's temperament — <b>steady progress</b> without
+        nail-biting.</p>
+        <div class="shield" role="img" aria-label="Protection level: strong, two of three">
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="none" stroke="var(--line)" stroke-width="2"/></svg>
+          <span class="cap">strong protection</span>
         </div>
-        <p class="pnote">Exact rungs adapt per asset's volatility band — set in the contract, not by an operator.</p>
-        <p class="price">$10 minimum · $1 max fee (0% of deposit) · exit anytime</p>
+        <p class="pnote">Watched 24/7. When markets fall, your strategy sells automatically — measured and calm.</p>
+        <p class="price">$10 minimum · $1 max fee (0% of your deposit) · exit anytime</p>
         <p><button class="btn big" type="button" data-choose="Balanced">Choose Balanced</button></p>
       </div>
 
-      <div class="card plan" data-plan="Bold" data-warn="18" data-mid="30" data-hard="40+">
-        <h3>Bold</h3>
-        <p>Room to run. For believers who want maximum growth and protection only
-        against real crashes — the floor sits at 18%.</p>
-        <div class="rungs" role="img" aria-label="Ladder: trim at 18 percent, sell half at 30 percent, sell all from 40 percent">
-          <div class="rung"><span class="pc">−18%</span><span class="bar"><i style="width:72%"></i></span>trim a third</div>
-          <div class="rung mid"><span class="pc">−30%</span><span class="bar"><i style="width:100%"></i></span>sell half</div>
-          <div class="rung hard"><span class="pc">−40%</span><span class="bar"><i style="width:100%"></i></span>sell all</div>
+      <div class="card plan" data-plan="Growth">
+        <h3>Growth</h3>
+        <p>Room to run. For those who believe in the long story: <b>maximum room for
+        growth</b> — with the guard rails ready for real storms.</p>
+        <div class="shield" role="img" aria-label="Protection level: core, one of three">
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="var(--ok)"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="none" stroke="var(--line)" stroke-width="2"/></svg>
+          <svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 1 L21 5 V12 C21 18 16 22 11 23 C6 22 1 18 1 12 V5 Z" fill="none" stroke="var(--line)" stroke-width="2"/></svg>
+          <span class="cap">core protection</span>
         </div>
-        <p class="pnote">Exact rungs adapt per asset's volatility band — set in the contract, not by an operator.</p>
-        <p class="price">$10 minimum · $1 max fee (0% of deposit) · exit anytime</p>
-        <p><button class="btn big" type="button" data-choose="Bold">Choose Bold</button></p>
+        <p class="pnote">Watched 24/7. When markets fall, your strategy sells automatically — only when it truly matters.</p>
+        <p class="price">$10 minimum · $1 max fee (0% of your deposit) · exit anytime</p>
+        <p><button class="btn big" type="button" data-choose="Growth">Choose Growth</button></p>
       </div>
 
     </div>
@@ -265,50 +287,45 @@
   <div class="wrap">
     <h2 id="cab-h"><span class="n">03</span>Your cabinet</h2>
     <p class="lead">Choose a plan above and see what you get: the balance, every asset,
-    the guard's live status — and the button that always works.
-    The numbers below are <b>the real demo family, live on chain right now</b>.</p>
+    the protection status — and the button that always works.
+    The screen is illustrative; <b>the checker next to it reads the real chain</b>.</p>
 
     <div class="cab">
-      <div class="screen" aria-label="Portfolio screen, illustrative copy of the live demo family">
+      <div class="screen" aria-label="Portfolio screen, illustrative">
         <div class="top">
-          <span class="pill">Safe <b>0x39c2…274c</b></span>
+          <span class="pill">Vault <b>0x39c2…274c</b></span>
           <span class="pill">Plan: <b id="cabPlan">Balanced</b></span>
           <span class="pill" id="mmPill">MetaMask <b>connected</b></span>
         </div>
         <div class="body">
-          <div class="bal" aria-label="Total balance, about 8.89 dollars">$8.89<small> total</small></div>
-          <div class="row"><span class="l">AAPL — Apple</span><span class="v">$4.95</span></div>
-          <div class="row"><span class="l">SPY — S&amp;P 500 index</span><span class="v">$3.94</span></div>
-          <div class="row"><span class="l">Stable reserve (USDG)</span><span class="v">$7.78</span></div>
+          <div class="bal" aria-label="Total balance, 128 dollars 47 cents">$128.47<small> total</small></div>
+          <div class="row"><span class="l">AAPL — Apple</span><span class="v">$52.86</span></div>
+          <div class="row"><span class="l">SPY — S&amp;P 500 index</span><span class="v">$46.12</span></div>
+          <div class="row"><span class="l">Stable reserve (USD)</span><span class="v">$29.49</span></div>
           <div class="stat"><span class="dot" aria-hidden="true"></span>
-            Guard <b>armed</b> — floor tracks your high-water mark (warn at <b id="cabWarn">8%</b>)</div>
+            Protection <b>active</b> — your strategy watches 24/7</div>
           <div class="stat"><span class="dot" aria-hidden="true" style="background:var(--warn)"></span>
-            Dividend window — soft sells wait out the payout, hard exits never wait</div>
+            Dividends — accrue and reinvest automatically</div>
           <div class="wd">
             <button class="btn primary big" type="button" id="wdBtn">Withdraw everything</button>
-            <p class="note">One transaction, only your key — nothing can block it.
-            In the beta app this opens your wallet with a single
-            <span style="font-family:var(--mono)">withdrawAll()</span> call.
-            Exercised live three times — every leg green:
-            <a href="https://robinhoodchain.blockscout.com/tx/0xe6f5ffe990f4e873a7d51f8370b7713614c5fdca6cc84478cbc326bb97c008e5">proof 1</a> ·
-            <a href="https://robinhoodchain.blockscout.com/tx/0xf3c57b474ace8f1ed511f3f9ea08eb926f50aade3e73afff0fa2bf5582221967">the 02.12 family</a></p>
+            <p class="note">One click. Only your key. Nothing — not even us — can ever block it.</p>
           </div>
         </div>
       </div>
 
       <div class="screen check" aria-label="Live on-chain portfolio checker">
-        <div class="top"><span class="pill"><b>Live</b> — reads the chain directly</span></div>
+        <div class="top"><span class="pill"><b>Live</b> — reads the public chain directly</span></div>
         <div class="body">
-          <label for="addr">Check a real portfolio on chain</label>
+          <label for="addr">Try a real portfolio</label>
           <div class="inrow">
-            <input type="text" id="addr" name="addr" placeholder="safe address 0x…" spellcheck="false" autocomplete="off">
+            <input type="text" id="addr" name="addr" placeholder="vault address 0x…" spellcheck="false" autocomplete="off">
             <button class="btn" type="button" id="chkBtn">Check</button>
           </div>
           <div class="demos" aria-label="Example portfolios">
-            <button class="btn" type="button" data-demo="0">Demo portfolio 1</button>
-            <button class="btn" type="button" data-demo="1">Demo portfolio 2</button>
+            <button class="btn" type="button" data-demo="0">A live portfolio</button>
+            <button class="btn" type="button" data-demo="1">Another one</button>
           </div>
-          <div class="out" id="out" role="status" aria-live="polite">Paste a safe address — or press a demo button — and the chain answers with the real balances.</div>
+          <div class="out" id="out" role="status" aria-live="polite">Press a button — the chain answers with the real balances, right now.</div>
         </div>
       </div>
     </div>
@@ -319,61 +336,50 @@
   <div class="wrap">
     <h2 id="how-h"><span class="n">04</span>How it works</h2>
     <div class="cols">
-      <div class="card step">
-        <div class="num">STEP 1</div>
-        <h3>One signature</h3>
-        <p>Connect your wallet, pick a plan, sign once. Your dollars cross to the market
-        chain in about a second and <b>the basket assembles itself</b> — measured live:
-        11 blocks (<b>~1.1 s</b>) from arrival to a ranked, bought, funded portfolio.
-        <a href="https://robinhoodchain.blockscout.com/tx/0x63fde8f3f968b9e45ff33ecc76e2db65600bf0623a8afa051c3c9feab1aa8955">receipt</a></p>
+      <div class="card">
+        <h3>Start in one minute</h3>
+        <p>Connect your wallet, choose a plan, invest from $10. That's the whole setup —
+        <b>no forms, no paperwork, no broker</b> on the phone.</p>
       </div>
-      <div class="card step">
-        <div class="num">STEP 2</div>
-        <h3>The guard never sleeps</h3>
-        <p>Reactive contracts on <a href="https://reactive.network">Reactive Network</a>
-        watch the price feeds' own events — 24/7, including nights and weekends, when
-        human brokers sleep. When your boundary breaks, the ladder you chose
-        <b>executes in code</b>: no server, no bot, no panic.</p>
+      <div class="card">
+        <h3>It works while you live</h3>
+        <p>Your basket is ranked, bought and watched by algorithms that never sleep —
+        nights, weekends, holidays. When markets move, <b>your strategy moves with
+        them</b>, automatically and without panic.</p>
       </div>
-      <div class="card step">
-        <div class="num">STEP 3</div>
-        <h3>It's your money</h3>
-        <p>Every basket lives in <b>your own contract-safe</b>. Only your key can withdraw,
-        and the exit is an invariant — it worked on day one, it worked under load,
-        <a href="https://robinhoodchain.blockscout.com/tx/0xe6f5ffe990f4e873a7d51f8370b7713614c5fdca6cc84478cbc326bb97c008e5">it works now</a>.</p>
+      <div class="card">
+        <h3>Take it back anytime</h3>
+        <p>Your money lives in <b>your own vault</b> — only your key opens it.
+        One click and it's back in your wallet. <b>No lockups, no notice periods,
+        no questions.</b></p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="proof" class="proof" aria-labelledby="proof-h">
+<section id="why" aria-labelledby="why-h">
   <div class="wrap">
-    <h2 id="proof-h"><span class="n">05</span>Real money, real receipts</h2>
-    <p class="lead">Not a demo video — the actual stand, on a public chain, checkable right now.
-    <b>Every claim on this page is a transaction.</b></p>
+    <h2 id="why-h"><span class="n">05</span>Why ReactorVault</h2>
     <div class="cols">
-      <div class="card">
-        <h3>In: $12.25 → a basket in 1.1 s</h3>
-        <p>The one-signature entry circle: the plan landed 11 blocks after the capital
-        arrived, two seats armed by the reactive brain.<br>
-        <a class="hash" href="https://robinhoodchain.blockscout.com/tx/0x63fde8f3f968b9e45ff33ecc76e2db65600bf0623a8afa051c3c9feab1aa8955">0x63fde8f3…</a></p>
-      </div>
-      <div class="card">
-        <h3>Out: $24.8 round trip, every leg green</h3>
-        <p>withdrawAll from four safes, six adapter swaps, the surplus converted —
-        reconciled to the cent. Money always comes out.<br>
-        <a class="hash" href="https://robinhoodchain.blockscout.com/tx/0xe6f5ffe990f4e873a7d51f8370b7713614c5fdca6cc84478cbc326bb97c008e5">0xe6f5ffe9…</a></p>
-      </div>
-      <div class="card">
-        <h3>A year of fuel for $1.56</h3>
-        <p>The keep-alive loop closed live: the system bought its own runtime —
-        a year of family burn in one transaction.<br>
-        <a class="hash" href="https://base.blockscout.com/tx/0x0472bfd767c98588f85a3da5cbec29634dc0aed87ffe1bfe2fbdc023b0372853">0x0472bfd7…</a></p>
-      </div>
+      <div class="card"><h3>Your keys, your money</h3>
+        <p>Non-custodial: your basket lives in your own vault on the chain.
+        Only your key can move it — and it can always take <b>everything</b> back.</p></div>
+      <div class="card"><h3>It never sleeps</h3>
+        <p>Nights, weekends, holidays — your strategy keeps watching and acting,
+        at machine speed, <b>in every timezone you don't</b>.</p></div>
+      <div class="card"><h3>No percent of your deposit</h3>
+        <p>A flat <b>$1 at most</b>, whatever you invest — from $10.
+        No hidden spreads on the way in, no exit fees on the way out.</p></div>
+      <div class="card"><h3>Dividends work for you</h3>
+        <p>Dividends on your assets <b>accrue and reinvest automatically</b> —
+        compounding without paperwork.</p></div>
+      <div class="card"><h3>Regulated, real assets</h3>
+        <p>Stock tokens issued by a licensed issuer and backed by real shares —
+        <b>legal access from 120+ countries</b>, outside the US brokerage system.</p></div>
+      <div class="card"><h3>Verifiable by design</h3>
+        <p>Every action is a signed record on a public chain. Your history can be
+        <b>checked by anyone, anytime</b> — no statement downloads, no "trust us".</p></div>
     </div>
-    <p class="fine">The full machine-readable trail — nineteen transactions across three
-    chains — lives in <a href="tape.json">tape.json</a> and in the
-    <a href="https://github.com/Valuyskov-code/reactorvault">repository</a>.</p>
   </div>
 </section>
 
@@ -392,23 +398,22 @@
     </details>
     <details>
       <summary>Where is my money?</summary>
-      <p>In <b>your own contract-safe</b> on the chain. ReactorVault is non-custodial:
-      no company holds your funds, and only your private key can withdraw
-      (<span style="font-family:var(--mono)">withdrawAll</span>) — nothing can block it,
-      not even us.</p>
+      <p>In <b>your own vault</b> on the chain. ReactorVault is non-custodial:
+      no company holds your funds, and only your private key can withdraw —
+      <b>nothing can block it, not even us</b>.</p>
     </details>
     <details>
       <summary>What if the market crashes overnight?</summary>
-      <p>The guard runs on the same 24/7 price feeds the tokens trade on — including
-      nights and weekends, when the reference market sleeps. When your drawdown rung
-      breaks, the ladder executes: <b>warn → trim → sell half → sell all</b>. It is
-      enforced in the smart contract: it cannot forget, sleep, or panic.</p>
+      <p>Your strategy runs on the same 24/7 price feeds the assets trade on —
+      including nights and weekends, when the reference market sleeps. When your plan's
+      boundary is crossed, it <b>sells automatically, step by step, exactly as you
+      chose</b>. It cannot forget, sleep, or panic.</p>
     </details>
     <details>
       <summary>Can I lose money?</summary>
-      <p>Yes. The guard limits drawdowns by selling — it cannot make a falling market
-      rise. Stock tokens carry market, issuer and on-chain risks; the current stand is
-      demo-scale and unaudited. <b>Never invest more than you can afford to lose.</b></p>
+      <p>Yes. Protection limits losses by selling — it cannot make a falling market
+      rise. The assets carry market, issuer and on-chain risks. <b>Never invest more
+      than you can afford to lose.</b></p>
     </details>
     <details>
       <summary>What about taxes?</summary>
@@ -429,8 +434,9 @@
       <a href="https://reactscan.io">Reactscan</a>
       <a href="https://robinhoodchain.blockscout.com">Blockscout (4663)</a>
     </div>
-    <p>Built for the <a href="https://dorahacks.io/hackathon/reactive-omni-buildathon">Reactive Omni Buildathon</a>,
-    track "Set It and Forget It". Reactive mainnet + Robinhood Chain + Base.</p>
+    <p>Built for the <a href="https://dorahacks.io/hackathon/reactive-omni-buildathon">Reactive Omni Buildathon</a>.
+    Reactive mainnet + Robinhood Chain + Base. The live stand's full transaction trail
+    (<a href="tape.json">tape.json</a>) is in the repository.</p>
     <p class="disc">Not investment advice. The stand is demo-scale and unaudited; do not
     deposit funds you cannot afford to lose. Stock Tokens are tokenised debt securities
     that provide economic exposure to underlying securities but do not grant legal or
@@ -438,7 +444,7 @@
     restricted in other jurisdictions, including Canada, the UK, Switzerland, the UAE and
     sanctioned jurisdictions. Company names and tickers are used nominatively to identify
     the underlying assets; ReactorVault is not affiliated with or endorsed by any of them.
-    Wallet binding is in beta: the portfolio checker reads any safe address directly from
+    Wallet binding is in beta: the portfolio checker reads any vault address directly from
     the public chain.</p>
   </div>
 </footer>
@@ -449,7 +455,7 @@
     <button class="btn" type="button" id="dlgClose" aria-label="Close the plan chooser">Close</button>
   </div>
   <div class="dbody" id="dlgBody"></div>
-  <div class="dfoot">$10 minimum · $1 max entry fee (0% of your deposit) · exit anytime · dividends accrue and reinvest</div>
+  <div class="dfoot">$10 minimum · $1 max entry fee (0% of your deposit) · exit anytime · dividends reinvest</div>
 </dialog>
 
 <script>
@@ -470,14 +476,12 @@
     else { location.hash = '#plans'; }
   });
 
-  var planState = { name: 'Balanced', warn: 8 };
+  var planState = { name: 'Balanced' };
   function choosePlan(name) {
     var card = document.querySelector('.plan[data-plan="' + name + '"]');
     if (!card) return;
     planState.name = name;
-    planState.warn = parseInt(card.getAttribute('data-warn'), 10);
     document.getElementById('cabPlan').textContent = name;
-    document.getElementById('cabWarn').textContent = planState.warn + '%';
     Array.prototype.forEach.call(document.querySelectorAll('.plan'), function (p) {
       p.classList.toggle('chosen', p.getAttribute('data-plan') === name);
     });
@@ -529,8 +533,8 @@
     '0x117cc2133c37b721f49de2a7a74833232b3b4c0c': { sym: 'SPY', dec: 18, feed: '0x78BCB218fA04B9b3a278eBc865Ed320BF8DEFBAc', fdec: 8 }
   };
   var DEMOS = [
-    { label: 'Demo portfolio 1', vaults: ['0x39c25b7a52a6582a62e458a1f70135413dc6274c', '0x78d0b1e710a9a0058dae46072e0a97e0ce2335d5'] },
-    { label: 'Demo portfolio 2', vaults: ['0x3dd207debbca0d327ad4392435dfb863f49f37fd', '0xdace659a45a7d2d29153d4aaeb78c6b407c53354'] }
+    { label: 'A live portfolio:', vaults: ['0x39c25b7a52a6582a62e458a1f70135413dc6274c', '0x78d0b1e710a9a0058dae46072e0a97e0ce2335d5'] },
+    { label: 'Another live portfolio:', vaults: ['0x3dd207debbca0d327ad4392435dfb863f49f37fd', '0xdace659a45a7d2d29153d4aaeb78c6b407c53354'] }
   ];
   var SEL = { code: 'eth_getCode', assetToken: '0x1083f761', bal: '0x70a08231', ans: '0x50d25bcd', symbol: '0x95d89b41' };
 
@@ -553,7 +557,7 @@
   function readVault(v) {
     var steps = {};
     return rpc(SEL.code, [v, 'latest']).then(function (j) {
-      if (!j.result || j.result === '0x') throw new Error('No safe contract at this address (chain 4663).');
+      if (!j.result || j.result === '0x') throw new Error('No vault contract at this address (chain 4663).');
       return call(v, SEL.assetToken);
     }).then(function (a) {
       steps.asset = (a && a.length >= 66) ? ('0x' + a.slice(26, 66)).toLowerCase() : '';
@@ -601,13 +605,13 @@
   chkBtn.addEventListener('click', function () {
     var a = addrIn.value.trim();
     if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { fail('That does not look like an address — 0x… (42 characters).'); return; }
-    checkVaults([a], 'One safe, read from the public chain:');
+    checkVaults([a], 'One vault, read from the public chain:');
   });
   addrIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') chkBtn.click(); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-demo]'), function (b) {
     b.addEventListener('click', function () {
       var d = DEMOS[parseInt(b.getAttribute('data-demo'), 10)];
-      checkVaults(d.vaults, d.label + ' — the real demo family:');
+      checkVaults(d.vaults, d.label);
     });
   });
 })();
