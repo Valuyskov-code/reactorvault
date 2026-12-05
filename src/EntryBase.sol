@@ -51,12 +51,14 @@ interface IERC20PermitUsdc {
 ///      typed, fully on-chain order (the ERC-7683-era deposit). The
 ///      principal never rests here: the only value that ever sits in
 ///      this contract is the collected fees (P5 — a privilege may never
-///      hold client funds), and it never rests anywhere else ours either:
-///      the spoke's audited escrow holds it while fillers race (~1s
-///      measured), then the FINISHER's completion window (the modified
-///      P5 of ADR-ENTRY amendment 03.12 — the principal rides there for
-///      the minutes of the basket completion, with the client's escape
-///      hatch; an unfilled order's recovery rights belong to the
+///      hold client funds), and it never rests anywhere ours either:
+///      the spoke's audited escrow holds it while fillers race, then
+///      the money lands on the CLIENT's own key on the destination
+///      chain (v2d, 05.12: a plain fill — no message, an EOA recipient —
+///      served by every relayer; the v2 composable lane proved thin on
+///      small orders, a $10 deposit waited 1h+ while plain fills ran
+///      minutes; the investment stage becomes the client's explicit
+///      push, and an unfilled order's recovery rights belong to the
 ///      depositor of record — the client, not us).
 ///
 ///      The KYC line (the registry): production-grade gating is out of
@@ -93,15 +95,11 @@ contract EntryBase {
     address public immutable usdg;
     /// @notice The destination chain id (4663) — pinned.
     uint256 public immutable destinationChainId;
-    /// @notice v2 (ADR-ENTRY amendment 03.12 — the on-chain completion):
-    ///         the order's recipient is the FINISHER, so the spoke's
-    ///         composable fill delivers (client, level) to it in the
-    ///         same transaction and the reactive loop completes the
-    ///         basket. The modified P5 (approved in the ADR): the
-    ///         principal rests in the finisher's window for the
-    ///         minutes of the completion, with the client's escape
-    ///         hatch; the recovery rights of an unfilled order stay
-    ///         with the CLIENT (the depositor of record).
+    /// @notice v2d (05.12, the plain-fill pivot): no longer the deposit
+    ///         recipient — the order pays the CLIENT's own key on 4663.
+    ///         Kept as the pinned completion window for the investment
+    ///         stage (the client's explicit push, arrive() roadmap;
+    ///         the v2 composable delivery it consumed is retired).
     address public immutable finisher;
 
     /// @notice The flat entry fee, in USDC units (0 = the door is free,
@@ -181,16 +179,14 @@ contract EntryBase {
         emit EntryOrdered(client, level_, net, fee, minOut_);
         // The typed on-chain order: everything binding — who, to whom,
         // what, how much at the floor, which chain, until when — is a
-        // plain word in this calldata, public on Base. v2: the
-        // recipient is the pinned finisher (the completion window,
-        // modified P5 per ADR-ENTRY) and the message carries
-        // (client, level) — the composable delivery the finisher's
-        // handleV3AcrossMessage consumes; an empty message would
-        // REVERT the fill of a contract recipient, so it never is.
+        // plain word in this calldata, public on Base. v2d: the
+        // recipient is the signer's own key and the message is empty —
+        // a plain fill every relayer serves; the finisher's investment
+        // stage becomes the client's explicit push (arrive() roadmap).
         usdc.approve(address(spoke), net);
         spoke.depositV3Now(
             client, // depositor of record: the client's speedUp/refund rights
-            finisher, // recipient: the completion window (the escape hatch is the client's)
+            client, // v2d: recipient = the client's own key — a PLAIN fill
             address(usdc),
             usdg,
             net,
@@ -199,7 +195,9 @@ contract EntryBase {
             address(0), // no exclusive relayer
             FILL_DEADLINE_OFFSET,
             0, // no exclusivity period: every filler races from block one
-            abi.encode(client, level_) // the composable pair: who, at which risk level
+            "" // no message: an EOA recipient needs none, and every
+            // relayer serves a plain fill (the composable lane was
+            // thin on small orders — measured 05.12, see the v2d note)
         );
     }
 
