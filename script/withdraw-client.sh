@@ -85,7 +85,7 @@ PYEOF
 )
 echo "   seats: $SEATS"
 N=$(python3 -c "import json; print(len(json.loads('''$SEATS''')))")
-[ "$N" -eq 0 ] && { echo "== nothing to return (no completed seats in the window)"; exit 0; }
+[ "$N" -eq 0 ] && echo "== no seats in the window (a plain-order entry has none by design) - proceeding to the dollar bridge"
 
 # ---- [3] per seat: withdrawAll, then sell the stock leg via the vault's adapter
 TOTAL_USDG=0
